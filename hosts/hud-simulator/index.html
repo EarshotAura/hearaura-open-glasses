@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HearAura Open Glasses - Interactive HUD & Protocol Simulator</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0f172a;
+      --panel-alt: #131e36;
+      --border: #1e293b;
+      --border-hi: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #4ade80;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .app-shell {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 14px 16px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Header & Toolbar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .brand .sub {
+      color: var(--muted);
+      font-size: 11.5px;
+      margin-top: 2px;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    button, select {
+      font-family: inherit;
+      font-size: 12px;
+      color: var(--text);
+      background: var(--panel-alt);
+      border: 1px solid var(--border-hi);
+      border-radius: 6px;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+
+    button:hover { border-color: var(--accent); }
+
+    button.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--accent);
+      color: #f8fafc;
+      font-weight: 600;
+    }
+
+    button.btn-ok { border-color: rgba(74, 222, 128, 0.5); background: rgba(74, 222, 128, 0.12); }
+    button.btn-warn { border-color: rgba(251, 191, 36, 0.5); background: rgba(251, 191, 36, 0.12); }
+    button.btn-danger { border-color: rgba(248, 113, 113, 0.55); background: rgba(248, 113, 113, 0.12); }
+
+    /* Control Strip */
+    .controls-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .ctrl-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ctrl-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+    }
+
+    .slider-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      min-width: 60px;
+      text-align: right;
+    }
+
+    .lock-note {
+      font-size: 11px;
+      color: var(--warn);
+    }
+
+    /* Main Workspace Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+
+    @media (max-width: 1080px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-hdr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .card-hdr h2 {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+
+    .meta-note {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    /* Hardware Viewports */
+    .hardware-viewport {
+      min-height: 360px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #04070e;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 1. One-Eye Monocle OLED */
+    .monocle-stage {
+      width: 100%;
+      min-height: 360px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, #0e1628 0%, #03060c 72%);
+    }
+
+    .monocle-optics {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 18px 24px;
+      border: 2px solid #26344d;
+      border-radius: 18px;
+      background: rgba(15, 23, 42, 0.55);
+      box-shadow: 0 0 36px rgba(56, 189, 248, 0.08);
+    }
+
+    .monocle-label {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .oled-bezel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .oled-screen {
+      background: #020305;
+      border: 3px solid #1e293b;
+      border-radius: 6px;
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 18px;
+      line-height: 1.38;
+      letter-spacing: 0.06em;
+      white-space: pre;
+      min-width: 290px;
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.9);
+    }
+
+    .oled-screen.oled-amber {
+      color: #ffb020;
+      text-shadow: 0 0 6px rgba(255, 176, 32, 0.45);
+    }
+
+    .oled-screen.oled-green {
+      color: #4ade80;
+      text-shadow: 0 0 6px rgba(74, 222, 128, 0.45);
+    }
+
+    .oled-row.oled-hdr {
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.18);
+      padding-bottom: 3px;
+      margin-bottom: 4px;
+      font-weight: 700;
+    }
+
+    .oled-caption-bar {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--muted);
+    }
+
+    .viewport-pill {
+      font-size: 11.5px;
+      font-family: var(--font-mono);
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #bae6fd;
+    }
+
+    .viewport-pill.warn {
+      background: rgba(251, 191, 36, 0.12);
+      border-color: rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+    }
+
+    /* 2. Display Glasses + Pod (16:9 optical see-through) */
+    .glasses-fov {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      min-height: 360px;
+      position: relative;
+      overflow: hidden;
+      background:
+        linear-gradient(180deg, rgba(8, 13, 25, 0.92) 0%, rgba(11, 20, 36, 0.85) 55%, rgba(6, 10, 18, 0.96) 100%);
+    }
+
+    .glasses-fov.ambient-bg {
+      background-image:
+        radial-gradient(circle at 25% 40%, rgba(56, 189, 248, 0.08), transparent 45%),
+        radial-gradient(circle at 75% 45%, rgba(74, 222, 128, 0.06), transparent 45%),
+        linear-gradient(transparent 62%, rgba(148, 163, 184, 0.06) 62.5%, transparent 63%);
+    }
+
+    .glasses-fov.factory-bg {
+      background-image:
+        repeating-linear-gradient(90deg, rgba(251, 191, 36, 0.03) 0, rgba(251, 191, 36, 0.03) 1px, transparent 1px, transparent 60px),
+        linear-gradient(transparent 64%, rgba(251, 191, 36, 0.09) 64.5%, transparent 65%);
+    }
+
+    .compass-strip {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 26px;
+      background: rgba(2, 6, 23, 0.72);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .compass-center-mark {
+      position: absolute;
+      left: 50%;
+      top: 4px;
+      transform: translateX(-50%);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .compass-tick {
+      position: absolute;
+      top: 12px;
+      transform: translateX(-50%);
+      font-size: 9.5px;
+      opacity: 0.75;
+    }
+
+    .hud-top-banners {
+      position: absolute;
+      top: 32px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      z-index: 3;
+    }
+
+    .hud-banner {
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      background: rgba(15, 23, 42, 0.88);
+    }
+
+    .hud-banner.danger { border-color: var(--danger); color: #fecaca; background: rgba(127, 29, 29, 0.88); }
+    .hud-banner.warn { border-color: var(--warn); color: #fef08a; background: rgba(113, 63, 18, 0.85); }
+    .hud-banner.ok { border-color: var(--ok); color: #bbf7d0; background: rgba(20, 83, 45, 0.82); }
+    .hud-banner.neutral { border-color: rgba(56, 189, 248, 0.45); color: #e0f2fe; }
+
+    .edge-col {
+      position: absolute;
+      top: 72px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 3;
+    }
+
+    .edge-col.left { left: 10px; }
+    .edge-col.right { right: 10px; align-items: flex-end; }
+
+    .edge-chevron {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #bae6fd;
+    }
+
+    .edge-chevron.robot {
+      border-color: rgba(251, 191, 36, 0.75);
+      color: #fde68a;
+    }
+
+    .peripheral-slot {
+      position: absolute;
+      top: 72px;
+      right: 12px;
+      width: 245px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 4;
+    }
+
+    .hud-card {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(9, 14, 26, 0.9);
+      border: 1px solid var(--border-hi);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+    }
+
+    .hud-card.sound-card { border-color: var(--danger); }
+    .hud-card.followup-card { border-color: var(--accent); }
+    .hud-card.diag-card { border-color: var(--ok); }
+    .hud-card.hitl-card.warn { border-color: var(--warn); }
+    .hud-card.hitl-card.danger { border-color: var(--danger); }
+    .hud-card.hitl-card.ok { border-color: var(--ok); }
+
+    .hud-card-kicker {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .hud-card-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #f8fafc;
+      margin-top: 2px;
+    }
+
+    .hud-card-sub {
+      font-size: 11px;
+      color: #cbd5e1;
+      margin-top: 3px;
+    }
+
+    .hud-card-refusal {
+      margin-top: 5px;
+      padding: 4px 6px;
+      border-radius: 4px;
+      background: rgba(127, 29, 29, 0.65);
+      border: 1px solid rgba(248, 113, 113, 0.55);
+      color: #fecaca;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+    }
+
+    .sightline-reticle {
+      position: absolute;
+      left: 50%;
+      top: 48%;
+      transform: translate(-50%, -50%);
+      color: rgba(148, 163, 184, 0.25);
+      font-family: var(--font-mono);
+      font-size: 18px;
+      pointer-events: none;
+    }
+
+    .spatial-caption {
+      position: absolute;
+      transform: translateX(-50%);
+      max-width: 340px;
+      min-width: 190px;
+      padding: 6px 10px;
+      border-radius: 7px;
+      background: rgba(2, 6, 23, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-left: 4px solid var(--accent);
+      z-index: 5;
+    }
+
+    .spatial-caption.older { opacity: 0.55; }
+
+    .cap-meta {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dist-pill {
+      font-weight: 500;
+      color: #cbd5e1;
+      background: rgba(148, 163, 184, 0.16);
+      padding: 0 5px;
+      border-radius: 4px;
+    }
+
+    .live-dot {
+      color: #fef08a;
+      background: rgba(250, 204, 21, 0.2);
+      padding: 0 5px;
+      border-radius: 4px;
+    }
+
+    .cap-text {
+      font-size: 12.5px;
+      color: #f8fafc;
+      margin-top: 2px;
+    }
+
+    .glasses-safety-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 3px 10px;
+      background: rgba(127, 29, 29, 0.85);
+      color: #fee2e2;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      text-align: center;
+      z-index: 6;
+    }
+
+    /* 3. Table-Top 4-Mic Strip */
+    .strip-stage {
+      width: 100%;
+      min-height: 360px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      background: radial-gradient(circle at top, #10192d 0%, #050811 75%);
+    }
+
+    .strip-hardware {
+      width: 100%;
+      max-width: 560px;
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border: 2px solid #334155;
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .strip-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .strip-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #cbd5e1;
+      font-weight: 700;
+    }
+
+    .strip-badge {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+
+    .strip-badge.ok { background: rgba(56, 189, 248, 0.16); color: #bae6fd; border: 1px solid rgba(56, 189, 248, 0.45); }
+    .strip-badge.warn { background: rgba(251, 191, 36, 0.18); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.55); }
+
+    .mic-capsules {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .mic-cap {
+      text-align: center;
+      padding: 5px;
+      border-radius: 999px;
+      background: #020617;
+      border: 1px solid #475569;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .led-bar {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 4px;
+      padding-top: 4px;
+    }
+
+    .led-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--muted);
+    }
+
+    .led {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #0f172a;
+      border: 1px solid #334155;
+    }
+
+    .led.on-strong {
+      background: #38bdf8;
+      border-color: #e0f2fe;
+      box-shadow: 0 0 12px #38bdf8;
+    }
+
+    .led.on-soft {
+      background: rgba(56, 189, 248, 0.45);
+      border-color: #38bdf8;
+      box-shadow: 0 0 6px rgba(56, 189, 248, 0.5);
+    }
+
+    /* Radar & Metrics */
+    .radar-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #doa-radar {
+      width: 100%;
+      max-width: 310px;
+      height: auto;
+      background: #04070e;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .radar-telemetry {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      padding: 6px 8px;
+      background: #091020;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+      gap: 8px;
+    }
+
+    .metric-box {
+      padding: 7px 9px;
+      background: #091020;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .metric-box .m-k {
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .metric-box .m-v {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .txt-ok { color: var(--ok); }
+    .txt-warn { color: var(--warn); }
+    .txt-danger { color: var(--danger); }
+
+    /* Mode 2 Controls */
+    .mode2-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 8px;
+    }
+
+    .field-col {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .hitl-feedback {
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      background: #091020;
+      border: 1px solid var(--border-hi);
+      color: #cbd5e1;
+    }
+
+    .hitl-feedback.ok { border-color: var(--ok); color: #bbf7d0; background: rgba(20, 83, 45, 0.35); }
+    .hitl-feedback.refused { border-color: var(--danger); color: #fecaca; background: rgba(127, 29, 29, 0.45); }
+
+    /* Bottom Grid: Protocol Inspector + Local JSON Feed */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 1080px) {
+      .bottom-grid { grid-template-columns: 1fr; }
+    }
+
+    .inspector-body {
+      max-height: 290px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 4px;
+    }
+
+    .frame-card {
+      padding: 8px 10px;
+      background: #070d1b;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .frame-hdr { color: var(--accent); font-weight: 700; margin-bottom: 4px; }
+    .frame-hex { color: #fde68a; word-break: break-all; margin-bottom: 4px; }
+    .frame-decode { color: #cbd5e1; word-break: break-word; }
+    .frame-pre { margin: 4px 0; white-space: pre-wrap; color: #e2e8f0; }
+    .frame-empty { color: var(--muted); font-style: italic; padding: 10px 4px; }
+
+    textarea#json-feed-input {
+      width: 100%;
+      min-height: 145px;
+      background: #060b16;
+      color: #e2e8f0;
+      border: 1px solid var(--border-hi);
+      border-radius: 6px;
+      padding: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      resize: vertical;
+    }
+
+    .feed-status { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+    .feed-status.ok { color: var(--ok); }
+    .feed-status.err { color: var(--danger); }
+
+    .safety-footer {
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: rgba(127, 29, 29, 0.35);
+      border: 1px solid rgba(248, 113, 113, 0.65);
+      color: #fee2e2;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .preview-footnote {
+      text-align: center;
+      color: var(--muted);
+      font-size: 11px;
+      padding-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <h1>HearAura Open Glasses - Interactive HUD &amp; Protocol Simulator</h1>
+        <div class="sub">Standalone zero-dependency preview of <code>docs/PROTOCOL.md</code> (fw 0.4.0) across all 3 recipes. Early UX preview: not yet tested on physical glasses hardware.</div>
+      </div>
+      <div class="pill-row" role="group" aria-label="Operating mode">
+        <button type="button" data-mode="mode1" class="active">Mode 1: HearAura Core &amp; Ambient</button>
+        <button type="button" data-mode="mode2">Mode 2: Factory Floor Comms (Exp)</button>
+      </div>
+    </header>
+
+    <!-- Primary Controls Strip -->
+    <section class="controls-strip" aria-label="Simulator controls">
+      <div class="ctrl-group">
+        <span class="ctrl-label">1. Hardware Form Factor (recipes/)</span>
+        <div class="pill-row">
+          <button type="button" data-ff="one-eye">One-Eye Monocle OLED</button>
+          <button type="button" data-ff="display-glasses-pod" class="active">Display Glasses + Pod</button>
+          <button type="button" data-ff="strip-table">Table-Top 4-Mic Strip</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">2. Preset Scenarios (1-Click)</span>
+        <div class="pill-row">
+          <button type="button" data-preset="coffee_shop" class="active">Noisy Coffee Shop</button>
+          <button type="button" data-preset="commissioning_walk">Venue Commissioning Walk</button>
+          <button type="button" data-preset="factory_l1">Factory Cell L1 Approval</button>
+          <button type="button" data-preset="spoc_conflict">SPOC Teach-Pendant Conflict</button>
+          <button type="button" data-preset="change_blocked">Change Check Blocked</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">3. Playback, Noise &amp; Head Orientation</span>
+        <div class="pill-row">
+          <button type="button" id="btn-play">Play</button>
+          <button type="button" id="btn-step">Step</button>
+          <button type="button" id="btn-clear">Clear (Kind 3)</button>
+          <button type="button" id="btn-oled-status">OLED Status Page</button>
+          <button type="button" id="btn-oled-tint">OLED: Amber</button>
+          <span class="meta-note" id="step-counter">Step 1/7</span>
+        </div>
+        <div class="slider-row">
+          <span class="meta-note">Noise:</span>
+          <input type="range" id="noise-slider" min="45" max="92" value="74">
+          <span class="slider-val" id="noise-val">74 dBA</span>
+        </div>
+        <div class="slider-row">
+          <span class="meta-note">Head Yaw:</span>
+          <input type="range" id="yaw-slider" min="-180" max="180" value="0">
+          <span class="slider-val" id="yaw-val">0 deg</span>
+        </div>
+        <div class="lock-note" id="yaw-lock-note" hidden>Table-Top Strip has no IMU (motion:false); head yaw locked to 0 deg.</div>
+      </div>
+    </section>
+
+    <!-- Main Workspace: Hardware Viewport + 360 Radar -->
+    <main class="workspace">
+      <section class="card">
+        <div class="card-hdr">
+          <h2>Hardware HUD Viewport</h2>
+          <span class="meta-note" id="ff-meta"></span>
+        </div>
+        <div class="hardware-viewport" id="hardware-viewport"></div>
+
+        <!-- Mode 1 Controls -->
+        <div id="mode1-controls">
+          <div class="card-hdr" style="margin-bottom:8px;">
+            <h2>Mode 1 Controls: Ambient Markers, Follow-ups &amp; Acoustic Commissioning</h2>
+            <div class="pill-row">
+              <button type="button" data-trigger-sound="ALARM" class="btn-danger">Trigger ALARM</button>
+              <button type="button" data-trigger-sound="DOORBELL" class="btn-warn">Trigger DOORBELL</button>
+              <button type="button" data-trigger-sound="NAME CALLED">Trigger NAME</button>
+              <button type="button" id="btn-dismiss-followup">Dismiss Follow-up</button>
+              <button type="button" id="btn-restore-followup">Show Follow-up</button>
+            </div>
+          </div>
+          <div class="metric-grid" id="commissioning-readout"></div>
+        </div>
+
+        <!-- Mode 2 Controls -->
+        <div id="mode2-controls" hidden>
+          <div class="card-hdr" style="margin-bottom:8px;">
+            <h2>Mode 2 Controls: Factory Floor SPOC, Change Check &amp; L1 Pre-Flight</h2>
+            <div class="pill-row">
+              <button type="button" id="btn-hitl-button" class="btn-ok">Button Confirm (L1)</button>
+              <button type="button" id="btn-hitl-voice" class="btn-warn">Voice Confirm (L1)</button>
+              <button type="button" id="btn-hitl-hold" class="btn-danger">Hold</button>
+            </div>
+          </div>
+          <div class="mode2-grid" style="margin-bottom:8px;">
+            <div class="field-col">
+              <label class="ctrl-label" for="spoc-select">SPOC Holder (robot_gate/spoc.py)</label>
+              <select id="spoc-select">
+                <option value="ai_planner">ai_planner (software ready)</option>
+                <option value="teach_pendant">teach_pendant (EXCLUSIVE LOCK)</option>
+                <option value="safety_plc">safety_plc (EXCLUSIVE LOCK)</option>
+                <option value="local_operator">local_operator (EXCLUSIVE LOCK)</option>
+                <option value="integrity_error">integrity_error (TAMPER FAIL-CLOSED)</option>
+              </select>
+            </div>
+            <div class="field-col">
+              <label class="ctrl-label" for="change-select">Change Check Verdict (changes.py)</label>
+              <select id="change-select">
+                <option value="confirmed">confirmed (preflight allowed)</option>
+                <option value="baseline">baseline (preflight allowed)</option>
+                <option value="inside">inside (preflight allowed)</option>
+                <option value="review">review (OPEN - fail-closed)</option>
+                <option value="blocked">blocked (BLOCKED - fail-closed)</option>
+                <option value="rejected">rejected (fail-closed)</option>
+              </select>
+            </div>
+            <div class="field-col">
+              <label class="ctrl-label" for="trust-select">Trust Level (trust.py)</label>
+              <select id="trust-select">
+                <option value="L1_ATOMIC_ASSIST">L1_ATOMIC_ASSIST (30% spd / 50% frc)</option>
+                <option value="L0_OBSERVE">L0_OBSERVE (0% - observe only)</option>
+                <option value="L2_SUPERVISED_CHAIN">L2_SUPERVISED_CHAIN (60% / 75%)</option>
+              </select>
+            </div>
+          </div>
+          <div class="hitl-feedback" id="hitl-feedback"></div>
+        </div>
+      </section>
+
+      <!-- Right Column: Interactive 360-deg 4-Mic DOA Radar -->
+      <aside class="card">
+        <div class="card-hdr">
+          <h2>Interactive 360-deg 4-Mic DOA Radar</h2>
+          <span class="meta-note">Drag or click sources to move bearing &amp; distance</span>
+        </div>
+        <div class="radar-wrap">
+          <canvas id="doa-radar" width="320" height="320" aria-label="360 degree DOA speaker radar"></canvas>
+          <div class="radar-telemetry" id="radar-telemetry"></div>
+        </div>
+        <div class="meta-note">
+          Blue cone: 66 deg OV2640 camera HFOV (frames dropped on-board; only angles &amp; distance leave glasses). Green wedge: 45 deg Display Glasses FOV.
+        </div>
+      </aside>
+    </main>
+
+    <!-- Persistent Mode 2 Guardrail Footer -->
+    <div class="safety-footer" id="mode2-safety-footer" hidden>
+      0 PL/SIL informational &amp; pre-flight assist only | NOT an ISO 13850 E-stop | Hardwired ISO 13850 E-stop, safety PLC, and physical mode switch required
+    </div>
+
+    <!-- Bottom Row: Live Protocol Frame Inspector + Local JSON Feed Hook -->
+    <section class="bottom-grid">
+      <div class="card">
+        <div class="card-hdr">
+          <h2>Live BLE Protocol Frame Inspector (docs/PROTOCOL.md)</h2>
+          <div class="pill-row">
+            <button type="button" data-proto="rich128" class="active">Kind 128 Rich</button>
+            <button type="button" data-proto="legacy4">Kind 4 Legacy OLED</button>
+            <button type="button" data-proto="no-about">No About (Kinds 1-3)</button>
+            <select id="mtu-select" aria-label="BLE MTU size">
+              <option value="247">MTU 247 (default)</option>
+              <option value="23">MTU 23 (multi-frame test)</option>
+            </select>
+          </div>
+        </div>
+        <div class="pill-row">
+          <button type="button" data-itab="captions" class="active">CAPTIONS (...0002)</button>
+          <button type="button" data-itab="sensors">SENSORS (...0003)</button>
+          <button type="button" data-itab="about">ABOUT (...0005)</button>
+          <button type="button" data-itab="events">EVENTS (...0006)</button>
+        </div>
+        <div class="inspector-body" id="inspector-body"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <h2>Local JSON Feed Hook (Zero Network Calls)</h2>
+          <div class="pill-row">
+            <button type="button" id="btn-feed-example">Load Example</button>
+            <button type="button" id="btn-feed-apply" class="btn-ok">Apply Feed</button>
+          </div>
+        </div>
+        <textarea id="json-feed-input" placeholder='Paste a JSON object or array of captions/sound/cards (client-side parse only)...'></textarea>
+        <div class="pill-row" style="justify-content:space-between;">
+          <input type="file" id="json-feed-file" accept=".json,application/json">
+          <span class="feed-status" id="json-feed-status">Local-only parser. Zero external requests.</span>
+        </div>
+      </div>
+    </section>
+
+    <footer class="preview-footnote">
+      HearAura Open Glasses HUD Simulator | Service UUID 8E7F1A50-0871-4A2C-9D4B-6A1B5C0E0001 | Early UX preview only (hardware/link not yet exercised on physical glasses).
+    </footer>
+  </div>
+
+  <script src="sim.js"></script>
+</body>
+</html>
