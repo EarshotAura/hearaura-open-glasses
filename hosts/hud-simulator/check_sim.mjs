@@ -241,4 +241,18 @@ test("all DOM element IDs referenced in sim.js exist in index.html", () => {
   }
 });
 
+// 8. Regression checks for HUD stacking, OLED integrity_error, and feed sanitization
+test("HUD right chevrons stack inside peripheral-slot, OLED handles integrity_error, and feed IDs are escaped", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const js = fs.readFileSync(path.join(__dirname, "sim.js"), "utf8");
+  assert.equal(js.includes('class="edge-col right"'), false, "right chevrons must not overlap peripheral-slot");
+  assert.ok(js.includes('class="edge-col-inline"') && html.includes(".edge-col-inline"), "expected inline right chevron stack");
+  assert.ok(
+    js.includes('EXCLUSIVE_SPOC_HOLDERS.indexOf(state.spocHolder) !== -1 || state.spocHolder === "integrity_error"'),
+    "OLED renderer must handle integrity_error"
+  );
+  assert.ok(js.includes("escapeHtml(state.changeSeq)"), "changeSeq must be escaped in HTML");
+  assert.ok(js.includes("escapeHtml(c.speaker)"), "speaker must be escaped in HTML");
+});
+
 console.log(`hud-simulator checks: ${passed} passed, 0 failed`);

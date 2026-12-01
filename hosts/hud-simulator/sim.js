@@ -1258,26 +1258,32 @@
       var count = 0;
       for (var i = 0; i < parsed.items.length; i++) {
         var item = parsed.items[i];
-        var bearing = item.bearingDeg !== undefined ? item.bearingDeg : state.activeVoiceBearingDeg;
+        var rawBearing = item.bearingDeg !== undefined && item.bearingDeg !== null ? Number(item.bearingDeg) : NaN;
+        var bearing = Number.isFinite(rawBearing) ? rawBearing : state.activeVoiceBearingDeg;
         if (state.formFactor === "strip-table" && bearing !== null) {
           bearing = foldStripBearing(bearing);
         }
         if (item.type === "caption" || item.kind === 1 || item.kind === 2) {
-          emitCaption(item.kind || KINDS.FINAL, item.speaker || 1, bearing, item.text || "", "LOCAL FEED");
+          var captionKind = item.kind === 1 ? KINDS.LIVE : KINDS.FINAL;
+          var parsedSpk = parseInt(item.speaker, 10);
+          var spkId = clamp(Number.isNaN(parsedSpk) ? 1 : parsedSpk, 0, 6);
+          emitCaption(captionKind, spkId, bearing, String(item.text || ""), "LOCAL FEED");
           count++;
         } else if (item.type === "sound") {
-          state.soundMarker = { label: item.label || "SOUND", bearingDeg: bearing };
-          emitEvent(EVENT_KINDS.SOUND, item.label || "SOUND");
-          emitCard({ t: "sound", id: item.label || "SOUND", bearingDeg: bearing, txt: item.text || "" }, "FEED SOUND");
+          state.soundMarker = { label: String(item.label || "SOUND"), bearingDeg: bearing };
+          emitEvent(EVENT_KINDS.SOUND, String(item.label || "SOUND"));
+          emitCard({ t: "sound", id: String(item.label || "SOUND"), bearingDeg: bearing, txt: String(item.text || "") }, "FEED SOUND");
           count++;
         } else if (item.type === "spoc") {
-          if (item.holder) state.spocHolder = item.holder;
-          emitCard({ t: "spoc", id: String(state.spocHolder).toUpperCase(), st: "HOLD", txt: item.text || "", pl: 0 }, "FEED SPOC");
+          if (item.holder) state.spocHolder = String(item.holder);
+          emitCard({ t: "spoc", id: String(state.spocHolder).toUpperCase(), st: "HOLD", txt: String(item.text || ""), pl: 0 }, "FEED SPOC");
           count++;
         } else if (item.type === "change") {
-          if (item.verdict) state.changeVerdict = item.verdict;
-          if (item.seq) state.changeSeq = item.seq;
-          emitCard({ t: "change", id: "#" + state.changeSeq, st: String(state.changeVerdict).toUpperCase(), txt: item.text || "", pl: 0 }, "FEED CHANGE");
+          if (item.verdict) state.changeVerdict = String(item.verdict);
+          if (item.seq !== undefined) {
+            state.changeSeq = Math.max(1, parseInt(item.seq, 10) || 4);
+          }
+          emitCard({ t: "change", id: "#" + state.changeSeq, st: String(state.changeVerdict).toUpperCase(), txt: String(item.text || ""), pl: 0 }, "FEED CHANGE");
           count++;
         } else {
           // Generic card
@@ -1323,13 +1329,13 @@
         return formatOledStatusLines(state);
       }
       if (state.mode === "mode2") {
-        if (EXCLUSIVE_SPOC_HOLDERS.indexOf(state.spocHolder) !== -1) {
+        if (EXCLUSIVE_SPOC_HOLDERS.indexOf(state.spocHolder) !== -1 || state.spocHolder === "integrity_error") {
           return formatOledCaptionLines(
             "[SPOC HOLD] 0 PL/SIL",
             "LOCK:" + state.spocHolder.toUpperCase() + " " + (state.finalCaptions[0] ? state.finalCaptions[0].text : "E-stop hardwired")
           );
         }
-        if (state.changeVerdict === "blocked" || state.changeVerdict === "review") {
+        if (state.changeVerdict === "blocked" || state.changeVerdict === "review" || state.changeVerdict === "rejected") {
           return formatOledCaptionLines(
             "[CHG #" + state.changeSeq + "] " + state.changeVerdict.toUpperCase(),
             state.hitlCard.cellId + " REFUSED: confirm change #" + state.changeSeq + " via CLI"
@@ -1394,7 +1400,7 @@
           ? '<div class="viewport-pill warn">SPOC: ' +
             escapeHtml(state.spocHolder.toUpperCase()) +
             " | CHG #" +
-            state.changeSeq +
+            escapeHtml(state.changeSeq) +
             ": " +
             escapeHtml(state.changeVerdict.toUpperCase()) +
             " | 0 PL/SIL</div>"
@@ -1445,7 +1451,7 @@
           '<div class="hud-banner ' +
           (chgBad ? "warn" : "ok") +
           '">CHANGE #' +
-          state.changeSeq +
+          escapeHtml(state.changeSeq) +
           ": " +
           escapeHtml(state.changeVerdict.toUpperCase()) +
           "</div>" +
@@ -1585,7 +1591,7 @@
             color +
             '">' +
             "SPK " +
-            c.speaker +
+            escapeHtml(c.speaker) +
             " | " +
             escapeHtml(formatBearing(b)) +
             ' <span class="dist-pill">' +
@@ -1616,10 +1622,8 @@
         '<div class="edge-col left">' +
         leftChevrons.join("") +
         "</div>" +
-        '<div class="edge-col right">' +
-        rightChevrons.join("") +
-        "</div>" +
         '<div class="peripheral-slot">' +
+        (rightChevrons.length ? '<div class="edge-col-inline">' + rightChevrons.join("") + "</div>" : "") +
         peripheralCards +
         "</div>" +
         '<div class="sightline-reticle" title="Center sightline kept unobstructed">+</div>' +
