@@ -674,7 +674,12 @@ def build_parser():
         description="Serve the open-glasses browser simulator and bridge HTTP /frame -> SSE /events (and optional BLE)."
     )
     p.add_argument("--host", default="127.0.0.1", help="bind address (default: 127.0.0.1)")
-    p.add_argument("--port", default=8765, type=int, help="HTTP port (default: 8765)")
+    p.add_argument(
+        "--port",
+        default=None,
+        type=int,
+        help="HTTP port (default: 8765, auto-picks next free port up to 8799 if busy)",
+    )
     p.add_argument(
         "--ble",
         action="store_true",
@@ -700,6 +705,38 @@ def build_parser():
     return p
 
 
+def bind_bridge_server(host, requested_port, hub, default_about, default_mtu, ble):
+    import errno as _errno
+
+    if requested_port is not None:
+        ports = [requested_port]
+    else:
+        ports = list(range(8765, 8800))
+
+    last_err = None
+    for port in ports:
+        try:
+            server = BridgeServer(
+                (host, port),
+                BridgeHandler,
+                hub=hub,
+                default_about=default_about,
+                default_mtu=default_mtu,
+                ble=ble,
+            )
+            if requested_port is None and port != 8765:
+                print(f"Port 8765 is already in use; bound to http://{host}:{port}/ instead.", file=sys.stderr)
+            return server, port
+        except OSError as exc:
+            last_err = exc
+            if exc.errno != _errno.EADDRINUSE or requested_port is not None:
+                break
+
+    if requested_port is not None and last_err and last_err.errno == _errno.EADDRINUSE:
+        sys.exit(f"Error: {host}:{requested_port} is already in use. Try --port {requested_port + 1} (or omit --port to auto-select).")
+    raise last_err
+
+
 def main(argv=None):
     args = build_parser().parse_args(argv)
     hub = EventHub()
@@ -708,16 +745,21 @@ def main(argv=None):
         ble = BleForwarder(scan_timeout=args.ble_timeout)
         ble.start()
 
-    server = BridgeServer(
-        (args.host, args.port),
-        BridgeHandler,
-        hub=hub,
-        default_about=default_sim_about(legacy_v04=args.v04),
-        default_mtu=max(23, args.mtu),
-        ble=ble,
-    )
+    try:
+        server, bound_port = bind_bridge_server(
+            args.host,
+            args.port,
+            hub=hub,
+            default_about=default_sim_about(legacy_v04=args.v04),
+            default_mtu=max(23, args.mtu),
+            ble=ble,
+        )
+    except BaseException:
+        if ble is not None:
+            ble.stop()
+        raise
 
-    url = f"http://{args.host}:{args.port}/"
+    url = f"http://{args.host}:{bound_port}/"
     print(f"Open glasses simulator bridge running at {url}", file=sys.stderr)
     print(f"  Static root: {SIM_DIR}", file=sys.stderr)
     print(f"  SSE stream:  {url}events", file=sys.stderr)
