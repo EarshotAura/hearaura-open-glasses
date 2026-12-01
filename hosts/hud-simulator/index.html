@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>HearAura Open Glasses - Interactive HUD & Protocol Simulator</title>
+  <title>HearAura Open Glasses - Interactive HUD &amp; Protocol Simulator</title>
   <style>
     :root {
       --bg: #070b14;
@@ -17,6 +17,7 @@
       --ok: #4ade80;
       --warn: #fbbf24;
       --danger: #f87171;
+      --xr: #34d399;
       --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
     }
@@ -33,7 +34,7 @@
     }
 
     .app-shell {
-      max-width: 1480px;
+      max-width: 1540px;
       margin: 0 auto;
       padding: 14px 16px 28px;
       display: flex;
@@ -86,6 +87,7 @@
     }
 
     button:hover { border-color: var(--accent); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
 
     button.active {
       background: rgba(56, 189, 248, 0.16);
@@ -97,16 +99,21 @@
     button.btn-ok { border-color: rgba(74, 222, 128, 0.5); background: rgba(74, 222, 128, 0.12); }
     button.btn-warn { border-color: rgba(251, 191, 36, 0.5); background: rgba(251, 191, 36, 0.12); }
     button.btn-danger { border-color: rgba(248, 113, 113, 0.55); background: rgba(248, 113, 113, 0.12); }
+    button.btn-sm { padding: 4px 8px; font-size: 11px; }
 
     /* Control Strip */
     .controls-strip {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 10px;
+      grid-template-columns: 1fr 1.35fr 1.25fr;
+      gap: 12px;
       padding: 10px 14px;
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 10px;
+    }
+
+    @media (max-width: 1180px) {
+      .controls-strip { grid-template-columns: 1fr; }
     }
 
     .ctrl-group {
@@ -123,21 +130,38 @@
       font-weight: 600;
     }
 
+    .slider-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 10px;
+    }
+
+    @media (max-width: 640px) {
+      .slider-grid { grid-template-columns: 1fr; }
+    }
+
     .slider-row {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+    }
+
+    .slider-row .s-lbl {
+      font-size: 11px;
+      color: var(--muted);
+      min-width: 44px;
     }
 
     .slider-row input[type="range"] {
       flex: 1;
       accent-color: var(--accent);
+      min-width: 70px;
     }
 
     .slider-val {
       font-family: var(--font-mono);
-      font-size: 12px;
-      min-width: 60px;
+      font-size: 11.5px;
+      min-width: 54px;
       text-align: right;
     }
 
@@ -149,13 +173,19 @@
     /* Main Workspace Grid */
     .workspace {
       display: grid;
-      grid-template-columns: 1.55fr 1fr;
+      grid-template-columns: 1.5fr 1fr;
       gap: 12px;
       align-items: start;
     }
 
-    @media (max-width: 1080px) {
+    @media (max-width: 1120px) {
       .workspace { grid-template-columns: 1fr; }
+    }
+
+    .side-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
 
     .card {
@@ -191,7 +221,7 @@
 
     /* Hardware Viewports */
     .hardware-viewport {
-      min-height: 360px;
+      min-height: 380px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -205,7 +235,7 @@
     /* 1. One-Eye Monocle OLED */
     .monocle-stage {
       width: 100%;
-      min-height: 360px;
+      min-height: 380px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -297,7 +327,7 @@
     .glasses-fov {
       width: 100%;
       aspect-ratio: 16 / 9;
-      min-height: 360px;
+      min-height: 380px;
       position: relative;
       overflow: hidden;
       background:
@@ -328,6 +358,7 @@
       font-family: var(--font-mono);
       font-size: 10px;
       color: var(--muted);
+      z-index: 4;
     }
 
     .compass-center-mark {
@@ -337,6 +368,7 @@
       transform: translateX(-50%);
       color: var(--accent);
       font-weight: 700;
+      white-space: nowrap;
     }
 
     .compass-tick {
@@ -355,7 +387,7 @@
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      z-index: 3;
+      z-index: 4;
     }
 
     .hud-banner {
@@ -372,6 +404,8 @@
     .hud-banner.warn { border-color: var(--warn); color: #fef08a; background: rgba(113, 63, 18, 0.85); }
     .hud-banner.ok { border-color: var(--ok); color: #bbf7d0; background: rgba(20, 83, 45, 0.82); }
     .hud-banner.neutral { border-color: rgba(56, 189, 248, 0.45); color: #e0f2fe; }
+    .hud-banner.privacy { border-color: rgba(52, 211, 153, 0.55); color: #a7f3d0; background: rgba(6, 78, 59, 0.75); }
+    .hud-banner.sim { border-color: rgba(167, 139, 250, 0.6); color: #ede9fe; background: rgba(76, 29, 149, 0.75); }
 
     .edge-col {
       position: absolute;
@@ -379,7 +413,7 @@
       display: flex;
       flex-direction: column;
       gap: 6px;
-      z-index: 3;
+      z-index: 4;
     }
 
     .edge-col.left { left: 10px; }
@@ -388,17 +422,18 @@
       display: flex;
       flex-direction: column;
       align-items: flex-end;
-      gap: 6px;
+      gap: 5px;
     }
 
     .edge-chevron {
       font-family: var(--font-mono);
-      font-size: 10.5px;
-      padding: 3px 8px;
+      font-size: 10px;
+      padding: 3px 7px;
       border-radius: 5px;
-      background: rgba(15, 23, 42, 0.85);
+      background: rgba(15, 23, 42, 0.88);
       border: 1px solid rgba(56, 189, 248, 0.5);
       color: #bae6fd;
+      white-space: nowrap;
     }
 
     .edge-chevron.robot {
@@ -421,7 +456,7 @@
     .hud-card {
       padding: 8px 10px;
       border-radius: 8px;
-      background: rgba(9, 14, 26, 0.9);
+      background: rgba(9, 14, 26, 0.92);
       border: 1px solid var(--border-hi);
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
     }
@@ -429,27 +464,29 @@
     .hud-card.sound-card { border-color: var(--danger); }
     .hud-card.followup-card { border-color: var(--accent); }
     .hud-card.diag-card { border-color: var(--ok); }
+    .hud-card.demo-card { border-color: #a78bfa; }
+    .hud-card.hri-card { border-color: #38bdf8; }
     .hud-card.hitl-card.warn { border-color: var(--warn); }
     .hud-card.hitl-card.danger { border-color: var(--danger); }
     .hud-card.hitl-card.ok { border-color: var(--ok); }
 
     .hud-card-kicker {
       font-family: var(--font-mono);
-      font-size: 10px;
+      font-size: 9.5px;
       color: var(--muted);
       font-weight: 700;
       letter-spacing: 0.04em;
     }
 
     .hud-card-title {
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 600;
       color: #f8fafc;
       margin-top: 2px;
     }
 
     .hud-card-sub {
-      font-size: 11px;
+      font-size: 10.5px;
       color: #cbd5e1;
       margin-top: 3px;
     }
@@ -462,7 +499,7 @@
       border: 1px solid rgba(248, 113, 113, 0.55);
       color: #fecaca;
       font-family: var(--font-mono);
-      font-size: 10.5px;
+      font-size: 10px;
     }
 
     .sightline-reticle {
@@ -470,10 +507,11 @@
       left: 50%;
       top: 48%;
       transform: translate(-50%, -50%);
-      color: rgba(148, 163, 184, 0.25);
+      color: rgba(148, 163, 184, 0.28);
       font-family: var(--font-mono);
       font-size: 18px;
       pointer-events: none;
+      z-index: 2;
     }
 
     .spatial-caption {
@@ -483,21 +521,23 @@
       min-width: 190px;
       padding: 6px 10px;
       border-radius: 7px;
-      background: rgba(2, 6, 23, 0.88);
+      background: rgba(2, 6, 23, 0.9);
       border: 1px solid rgba(148, 163, 184, 0.25);
       border-left: 4px solid var(--accent);
       z-index: 5;
+      transition: left 60ms linear, top 60ms linear;
     }
 
     .spatial-caption.older { opacity: 0.55; }
 
     .cap-meta {
       font-family: var(--font-mono);
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 700;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
+      flex-wrap: wrap;
     }
 
     .dist-pill {
@@ -516,7 +556,7 @@
     }
 
     .cap-text {
-      font-size: 12.5px;
+      font-size: 12px;
       color: #f8fafc;
       margin-top: 2px;
     }
@@ -527,18 +567,252 @@
       right: 0;
       bottom: 0;
       padding: 3px 10px;
-      background: rgba(127, 29, 29, 0.85);
+      background: rgba(127, 29, 29, 0.88);
       color: #fee2e2;
       font-family: var(--font-mono);
       font-size: 10px;
       text-align: center;
+      z-index: 7;
+    }
+
+    /* 3. Android XR Dual-Eye Mode */
+    .xr-stage {
+      width: 100%;
+      min-height: 390px;
+      display: flex;
+      flex-direction: column;
+      background: #030711;
+      position: relative;
+    }
+
+    .xr-status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 10px;
+      background: rgba(15, 23, 42, 0.92);
+      border-bottom: 1px solid rgba(52, 211, 153, 0.25);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: #a7f3d0;
+    }
+
+    .xr-stereo-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 8px;
+      background: radial-gradient(circle at center, #081223 0%, #02050c 85%);
+    }
+
+    @media (max-width: 720px) {
+      .xr-stereo-grid { grid-template-columns: 1fr; }
+    }
+
+    .xr-merged-wrap {
+      flex: 1;
+      padding: 8px;
+      display: flex;
+      background: radial-gradient(circle at center, #081223 0%, #02050c 85%);
+    }
+
+    .xr-lens {
+      position: relative;
+      min-height: 335px;
+      flex: 1;
+      overflow: hidden;
+      border-radius: 26px;
+      border: 2px solid rgba(52, 211, 153, 0.35);
+      background:
+        radial-gradient(ellipse at center, rgba(16, 30, 52, 0.72) 0%, rgba(4, 9, 19, 0.96) 82%);
+      box-shadow: inset 0 0 38px rgba(0, 0, 0, 0.85), 0 0 18px rgba(52, 211, 153, 0.08);
+    }
+
+    .xr-lens.factory-bg {
+      background:
+        radial-gradient(ellipse at center, rgba(30, 26, 16, 0.55) 0%, rgba(5, 9, 18, 0.96) 82%);
+    }
+
+    .xr-eye-badge {
+      position: absolute;
+      top: 6px;
+      left: 12px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: #6ee7b7;
+      background: rgba(2, 6, 23, 0.78);
+      border: 1px solid rgba(52, 211, 153, 0.38);
+      padding: 2px 7px;
+      border-radius: 999px;
       z-index: 6;
     }
 
-    /* 3. Table-Top 4-Mic Strip */
+    .xr-pose-badge {
+      position: absolute;
+      top: 6px;
+      right: 12px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: #cbd5e1;
+      background: rgba(2, 6, 23, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      padding: 2px 7px;
+      border-radius: 999px;
+      z-index: 6;
+    }
+
+    .xr-horizon-wrap {
+      position: absolute;
+      left: -35%;
+      right: -35%;
+      height: 2px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .xr-horizon-line {
+      width: 100%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent 5%, rgba(52, 211, 153, 0.32) 25%, rgba(52, 211, 153, 0.5) 50%, rgba(52, 211, 153, 0.32) 75%, transparent 95%);
+      position: relative;
+    }
+
+    .xr-horizon-tag {
+      position: absolute;
+      left: 50%;
+      top: -12px;
+      transform: translateX(-50%);
+      font-family: var(--font-mono);
+      font-size: 8.5px;
+      color: rgba(110, 231, 183, 0.55);
+      letter-spacing: 0.06em;
+    }
+
+    .xr-top-banners {
+      position: absolute;
+      top: 30px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      z-index: 5;
+    }
+
+    .xr-top-banners .hud-banner {
+      font-size: 9.5px;
+      padding: 2px 6px;
+    }
+
+    .xr-target-pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .xr-pin-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 2px solid #f8fafc;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
+    }
+
+    .xr-pin-dot.robot {
+      border-radius: 3px;
+      width: 13px;
+      height: 13px;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.8);
+    }
+
+    .xr-pin-dot.sound {
+      transform: rotate(45deg);
+      border-radius: 2px;
+      box-shadow: 0 0 10px rgba(248, 113, 113, 0.8);
+    }
+
+    .xr-pin-tag {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(2, 6, 23, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #f8fafc;
+      white-space: nowrap;
+    }
+
+    .xr-left-chevrons {
+      position: absolute;
+      top: 64px;
+      left: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      z-index: 5;
+    }
+
+    .xr-right-stack {
+      position: absolute;
+      top: 64px;
+      right: 8px;
+      width: 182px;
+      max-width: 48%;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 5px;
+      z-index: 5;
+    }
+
+    .xr-lens.merged .xr-right-stack {
+      width: 245px;
+    }
+
+    .xr-right-stack .hud-card {
+      padding: 6px 8px;
+    }
+
+    .xr-right-stack .hud-card-title { font-size: 10.5px; }
+    .xr-right-stack .hud-card-sub { font-size: 9.5px; }
+    .xr-right-stack .edge-chevron, .xr-left-chevrons .edge-chevron {
+      font-size: 9px;
+      padding: 2px 5px;
+    }
+
+    .xr-caption {
+      position: absolute;
+      transform: translateX(-50%);
+      width: 72%;
+      max-width: 245px;
+      padding: 5px 8px;
+      border-radius: 7px;
+      background: rgba(2, 6, 23, 0.9);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      border-left: 3px solid var(--accent);
+      z-index: 5;
+    }
+
+    .xr-lens.merged .xr-caption {
+      max-width: 340px;
+    }
+
+    .xr-caption .cap-meta { font-size: 9px; }
+    .xr-caption .cap-text { font-size: 11px; }
+
+    /* 4. Table-Top 4-Mic Strip */
     .strip-stage {
       width: 100%;
-      min-height: 360px;
+      min-height: 380px;
       padding: 18px;
       display: flex;
       flex-direction: column;
@@ -639,17 +913,55 @@
       box-shadow: 0 0 6px rgba(56, 189, 248, 0.5);
     }
 
-    /* Radar & Metrics */
-    .radar-wrap {
+    /* 3D Head & Sightline View + 360 Radar */
+    .head3d-wrap, .radar-wrap {
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 8px;
     }
 
+    #head-3d-canvas {
+      width: 100%;
+      max-width: 460px;
+      height: auto;
+      background: radial-gradient(circle at 50% 42%, #0c172b 0%, #04070e 82%);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #head-3d-canvas:active {
+      cursor: grabbing;
+    }
+
+    .head3d-readout {
+      width: 100%;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      padding: 6px 9px;
+      background: #091020;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      word-break: break-word;
+    }
+
+    .head3d-readout .in-view-tag {
+      color: var(--ok);
+      font-weight: 700;
+    }
+
+    .head3d-readout .off-fov-tag {
+      color: var(--muted);
+      font-weight: 700;
+    }
+
     #doa-radar {
       width: 100%;
-      max-width: 310px;
+      max-width: 280px;
       height: auto;
       background: #04070e;
       border: 1px solid var(--border);
@@ -808,66 +1120,94 @@
     <header class="topbar">
       <div class="brand">
         <h1>HearAura Open Glasses - Interactive HUD &amp; Protocol Simulator</h1>
-        <div class="sub">Standalone zero-dependency preview of <code>docs/PROTOCOL.md</code> (fw 0.4.0) across all 3 recipes. Early UX preview: not yet tested on physical glasses hardware.</div>
+        <div class="sub">Standalone zero-dependency preview of <code>docs/PROTOCOL.md</code> (fw 0.4.0) across all 4 form factors (3 recipes + Android XR Dual) with live 3D Head &amp; Sightline View. Early UX preview: not yet tested on physical glasses hardware.</div>
       </div>
       <div class="pill-row" role="group" aria-label="Operating mode">
         <button type="button" data-mode="mode1" class="active">Mode 1: HearAura Core &amp; Ambient</button>
-        <button type="button" data-mode="mode2">Mode 2: Factory Floor Comms (Exp)</button>
+        <button type="button" data-mode="mode2">Mode 2: Factory Floor &amp; HRI (Exp)</button>
       </div>
     </header>
 
     <!-- Primary Controls Strip -->
     <section class="controls-strip" aria-label="Simulator controls">
       <div class="ctrl-group">
-        <span class="ctrl-label">1. Hardware Form Factor (recipes/)</span>
+        <span class="ctrl-label">1. Hardware Form Factor</span>
         <div class="pill-row">
-          <button type="button" data-ff="one-eye">One-Eye Monocle OLED</button>
+          <button type="button" data-ff="one-eye">One-Eye 128x64</button>
           <button type="button" data-ff="display-glasses-pod" class="active">Display Glasses + Pod</button>
-          <button type="button" data-ff="strip-table">Table-Top 4-Mic Strip</button>
+          <button type="button" data-ff="android-xr-dual">Android XR Dual</button>
+          <button type="button" data-ff="strip-table">Table-Top Strip</button>
         </div>
-      </div>
-
-      <div class="ctrl-group">
-        <span class="ctrl-label">2. Preset Scenarios (1-Click)</span>
-        <div class="pill-row">
-          <button type="button" data-preset="coffee_shop" class="active">Noisy Coffee Shop</button>
-          <button type="button" data-preset="commissioning_walk">Venue Commissioning Walk</button>
-          <button type="button" data-preset="factory_l1">Factory Cell L1 Approval</button>
-          <button type="button" data-preset="spoc_conflict">SPOC Teach-Pendant Conflict</button>
-          <button type="button" data-preset="change_blocked">Change Check Blocked</button>
-        </div>
-      </div>
-
-      <div class="ctrl-group">
-        <span class="ctrl-label">3. Playback, Noise &amp; Head Orientation</span>
-        <div class="pill-row">
-          <button type="button" id="btn-play">Play</button>
-          <button type="button" id="btn-step">Step</button>
-          <button type="button" id="btn-clear">Clear (Kind 3)</button>
-          <button type="button" id="btn-oled-status">OLED Status Page</button>
-          <button type="button" id="btn-oled-tint">OLED: Amber</button>
+        <div class="pill-row" style="margin-top:2px;">
+          <button type="button" id="btn-play" class="btn-sm">Play</button>
+          <button type="button" id="btn-step" class="btn-sm">Step</button>
+          <button type="button" id="btn-clear" class="btn-sm">Clear (Kind 3)</button>
+          <button type="button" id="btn-oled-status" class="btn-sm">OLED Status</button>
+          <button type="button" id="btn-oled-tint" class="btn-sm">OLED: Amber</button>
           <span class="meta-note" id="step-counter">Step 1/7</span>
         </div>
-        <div class="slider-row">
-          <span class="meta-note">Noise:</span>
-          <input type="range" id="noise-slider" min="45" max="92" value="74">
-          <span class="slider-val" id="noise-val">74 dBA</span>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">2. Preset Scenes (8 Data-Driven 1-Click Scenes)</span>
+        <div class="pill-row">
+          <button type="button" data-preset="coffee_shop" class="active">Noisy Coffee Shop</button>
+          <button type="button" data-preset="commissioning_walk">Venue Commissioning</button>
+          <button type="button" data-preset="factory_l1">Factory Cell L1</button>
+          <button type="button" data-preset="spoc_conflict">SPOC Conflict</button>
+          <button type="button" data-preset="change_blocked">Change Blocked</button>
+          <button type="button" data-preset="hri_handoff">Human-Robot Handoff</button>
+          <button type="button" data-preset="demo_capture">Robot Training / Demo</button>
+          <button type="button" data-preset="sim_preflight">Sim Robot Pre-Flight</button>
         </div>
-        <div class="slider-row">
-          <span class="meta-note">Head Yaw:</span>
-          <input type="range" id="yaw-slider" min="-180" max="180" value="0">
-          <span class="slider-val" id="yaw-val">0 deg</span>
+      </div>
+
+      <div class="ctrl-group">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span class="ctrl-label">3. 3D Head Pose &amp; Noise</span>
+          <div class="pill-row">
+            <button type="button" id="btn-center-head" class="btn-sm">Center Head</button>
+            <button type="button" id="btn-auto-look" class="btn-sm btn-ok">Auto Look Around</button>
+          </div>
         </div>
-        <div class="lock-note" id="yaw-lock-note" hidden>Table-Top Strip has no IMU (motion:false); head yaw locked to 0 deg.</div>
+        <div class="slider-grid">
+          <div class="slider-row">
+            <span class="s-lbl">Yaw:</span>
+            <input type="range" id="yaw-slider" min="-180" max="180" value="0">
+            <span class="slider-val" id="yaw-val">0 deg</span>
+          </div>
+          <div class="slider-row">
+            <span class="s-lbl">Pitch:</span>
+            <input type="range" id="pitch-slider" min="-45" max="45" value="0">
+            <span class="slider-val" id="pitch-val">0 deg</span>
+          </div>
+          <div class="slider-row">
+            <span class="s-lbl">Roll:</span>
+            <input type="range" id="roll-slider" min="-30" max="30" value="0">
+            <span class="slider-val" id="roll-val">0 deg</span>
+          </div>
+          <div class="slider-row">
+            <span class="s-lbl">Noise:</span>
+            <input type="range" id="noise-slider" min="45" max="92" value="74">
+            <span class="slider-val" id="noise-val">74 dBA</span>
+          </div>
+        </div>
+        <div class="lock-note" id="yaw-lock-note" hidden>Table-Top Strip has no IMU (motion:false); yaw, pitch, and roll locked to 0 deg.</div>
       </div>
     </section>
 
-    <!-- Main Workspace: Hardware Viewport + 360 Radar -->
+    <!-- Main Workspace: Hardware HUD Viewport + (3D Head & Sightline View + 360 Radar) -->
     <main class="workspace">
       <section class="card">
         <div class="card-hdr">
-          <h2>Hardware HUD Viewport</h2>
-          <span class="meta-note" id="ff-meta"></span>
+          <div>
+            <h2>Hardware HUD Viewport</h2>
+            <span class="meta-note" id="ff-meta"></span>
+          </div>
+          <div class="pill-row" id="xr-view-controls" hidden>
+            <button type="button" data-xr-view="stereo" class="active btn-sm">Stereo Split (L / R)</button>
+            <button type="button" data-xr-view="merged" class="btn-sm">Merged Binocular</button>
+          </div>
         </div>
         <div class="hardware-viewport" id="hardware-viewport"></div>
 
@@ -931,19 +1271,32 @@
         </div>
       </section>
 
-      <!-- Right Column: Interactive 360-deg 4-Mic DOA Radar -->
-      <aside class="card">
-        <div class="card-hdr">
-          <h2>Interactive 360-deg 4-Mic DOA Radar</h2>
-          <span class="meta-note">Drag or click sources to move bearing &amp; distance</span>
-        </div>
-        <div class="radar-wrap">
-          <canvas id="doa-radar" width="320" height="320" aria-label="360 degree DOA speaker radar"></canvas>
-          <div class="radar-telemetry" id="radar-telemetry"></div>
-        </div>
-        <div class="meta-note">
-          Blue cone: 66 deg OV2640 camera HFOV (frames dropped on-board; only angles &amp; distance leave glasses). Green wedge: 45 deg Display Glasses FOV.
-        </div>
+      <!-- Right Column: 3D Head & Sightline View + Interactive 360-deg 4-Mic DOA Radar -->
+      <aside class="side-stack">
+        <section class="card">
+          <div class="card-hdr">
+            <h2>3D Head &amp; Sightline View</h2>
+            <span class="meta-note">Drag to turn yaw/pitch | Click speaker or cell to look</span>
+          </div>
+          <div class="head3d-wrap">
+            <canvas id="head-3d-canvas" width="440" height="290" aria-label="3D head orientation and FOV sightline view"></canvas>
+            <div class="head3d-readout" id="head3d-readout"></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-hdr">
+            <h2>Interactive 360-deg 4-Mic DOA Radar</h2>
+            <span class="meta-note">Drag or click sources to move bearing &amp; distance</span>
+          </div>
+          <div class="radar-wrap">
+            <canvas id="doa-radar" width="300" height="300" aria-label="360 degree DOA speaker radar"></canvas>
+            <div class="radar-telemetry" id="radar-telemetry"></div>
+          </div>
+          <div class="meta-note" id="radar-legend">
+            Blue cone: camera HFOV (frames stay on-board; only angles &amp; distance leave glasses). Green wedge: active glasses display FOV.
+          </div>
+        </section>
       </aside>
     </main>
 
