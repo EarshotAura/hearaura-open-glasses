@@ -41,6 +41,7 @@
 #include <rom/gpio.h>
 #include "doa.h"
 #include "eye.h"
+#include "hud_modes.h"
 
 // ---- Things you may want to change -----------------------------------------
 
@@ -72,7 +73,7 @@ static const char *SERVICE  = "8E7F1A50-0871-4A2C-9D4B-6A1B5C0E0001";
 static const char *CAPTIONS = "8E7F1A50-0871-4A2C-9D4B-6A1B5C0E0002";
 static const char *SENSORS  = "8E7F1A50-0871-4A2C-9D4B-6A1B5C0E0003";
 static const char *ABOUT    = "8E7F1A50-0871-4A2C-9D4B-6A1B5C0E0005";
-static const char *FIRMWARE = "0.4.0";
+static const char *FIRMWARE = "0.5.0";
 
 static U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE);
 static Adafruit_BNO08x imu(-1);
@@ -83,13 +84,10 @@ static bool hasScreen = false, hasMotion = false, hasFrontMics = false, hasRearM
 static bool hasStrip = false, micsInRow = false;
 static volatile bool phoneConnected = false;
 
-// Captions from the phone.
-static String pendingText, liveText, lastFinal;
-static uint8_t speaker = 0;
-static int captionBearing = 0;
-static bool captionBearingKnown = false;
+// Captions and HUD modes from the host (see hud_modes.h).
+static HudState hud;
+static portMUX_TYPE hudMux = portMUX_INITIALIZER_UNLOCKED;
 static volatile bool dirty = true;
-static unsigned long lastCaptionAt = 0;
 
 // What the glasses sense.
 static float yawDeg = 0, pitchDeg = 0, rollDeg = 0;
@@ -103,7 +101,9 @@ class LinkEvents : public NimBLEServerCallbacks {
   void onConnect(NimBLEServer *) override { phoneConnected = true; dirty = true; }
   void onDisconnect(NimBLEServer *) override {
     phoneConnected = false;
-    liveText = ""; lastFinal = ""; speaker = 0;
+    portENTER_CRITICAL(&hudMux);
+    hud_init(&hud);
+    portEXIT_CRITICAL(&hudMux);
     dirty = true;
     NimBLEDevice::startAdvertising();          // be findable again at once
   }
@@ -113,22 +113,12 @@ class CaptionWrites : public NimBLECharacteristicCallbacks {
   void onWrite(NimBLECharacteristic *c) override {
     std::string v = c->getValue();
     if (v.size() < 4) return;
-    uint8_t kind = v[0];
-    speaker = v[1];
-    int8_t raw = (int8_t)v[2];
-    captionBearingKnown = raw != -128;
-    captionBearing = raw * 2;
-    pendingText += String(v.substr(4).c_str());
-    if (v[3] & 1) return;                      // more frames of this caption follow
-    if (kind == 1) liveText = pendingText;
-    else if (kind == 2) { lastFinal = pendingText; liveText = ""; }
-    else if (kind == 3) { liveText = ""; lastFinal = ""; speaker = 0; }
-    // A note: text that nobody said (a translation, an answer, an alert).
-    else if (kind == 4) { lastFinal = pendingText; liveText = ""; speaker = 0; captionBearingKnown = false; }
-    // Any other kind is from a newer app: ignored, as the link asks.
-    pendingText = "";
-    lastCaptionAt = millis();
-    dirty = true;
+    uint32_t now = (uint32_t)millis();
+    int changed = 0;
+    portENTER_CRITICAL(&hudMux);
+    changed = hud_feed_frame(&hud, (const uint8_t *)v.data(), v.size(), now);
+    portEXIT_CRITICAL(&hudMux);
+    if (changed) dirty = true;
   }
 };
 
@@ -143,7 +133,7 @@ class AboutReads : public NimBLECharacteristicCallbacks {
     String about = String("{\"link\":1,\"firmware\":\"") + FIRMWARE + "\",\"screen\":" +
                    (hasScreen ? "[128,64]" : "null") + ",\"motion\":" + (hasMotion ? "true" : "false") +
                    ",\"mics\":\"" + mics + "\",\"camera\":" + (hasCamera ? "true" : "false") +
-                   ",\"kinds\":[1,2,3,4],\"ai\":[" + ai + "]}";
+                   ",\"kinds\":[1,2,3,4,5,6,7],\"ai\":[" + ai + "]}";
     c->setValue(std::string(about.c_str()));
   }
 };
@@ -194,27 +184,181 @@ static void drawStatus() {
   }
 }
 
-static void drawCaption() {
-  oled.setFont(u8g2_font_6x12_tf);
-  String text = liveText.length() ? liveText : lastFinal;
-  const int cols = 21, rows = 4;
-  if ((int)text.length() > cols * rows) text = text.substring(text.length() - cols * rows);
-  if (speaker) {
-    oled.setCursor(0, 10);
-    oled.print(speaker);
-    if (captionBearingKnown) { oled.print(" "); oled.print(arrowFor(captionBearing)); }
+static void printClipped(int x, int y, const char *text, size_t maxCols) {
+  char buf[32];
+  if (maxCols >= sizeof(buf)) maxCols = sizeof(buf) - 1u;
+  hud_copy_str(buf, maxCols + 1u, text, strlen(text));
+  oled.setCursor(x, y);
+  oled.print(buf);
+}
+
+static const char *alertSeverityLabel(uint8_t severity) {
+  switch (severity) {
+    case HUD_SEV_CRITICAL: return "CRITICAL";
+    case HUD_SEV_URGENT:   return "URGENT";
+    case HUD_SEV_NOTICE:   return "NOTICE";
+    default:               return "ALERT";
   }
-  for (int row = 0; row < rows && row * cols < (int)text.length(); row++) {
-    oled.setCursor(0, 24 + row * 12);
-    oled.print(text.substring(row * cols, min((int)text.length(), (row + 1) * cols)));
+}
+
+static const char *alertDirectionLabel(const HudAlert &a) {
+  if (!a.bearingKnown) return "* OMNI";
+  if (a.bearingDeg <= -135 || a.bearingDeg >= 135) return "v BACK";
+  if (a.bearingDeg <= -20) return "< LEFT";
+  if (a.bearingDeg >= 20) return "> RIGHT";
+  return "^ AHEAD";
+}
+
+static void drawAlert(const HudState &s) {
+  // Inverted top severity bar with directional arrow.
+  oled.setDrawColor(1);
+  oled.drawBox(0, 0, 128, 12);
+  oled.setDrawColor(0);
+  oled.setFont(u8g2_font_6x12_tf);
+  oled.setCursor(2, 10);
+  oled.print(alertSeverityLabel(s.alert.severity));
+  oled.setCursor(84, 10);
+  oled.print(alertDirectionLabel(s.alert));
+  oled.setDrawColor(1);
+
+  if (s.alert.severity == HUD_SEV_CRITICAL) {
+    oled.drawFrame(0, 12, 128, 52);
+  }
+
+  // Bold alert label (up to 2 lines of 20 chars).
+  oled.setFont(u8g2_font_6x13B_tf);
+  size_t len = strlen(s.alert.text);
+  size_t line1 = len > 20u ? hud_utf8_trim_len(s.alert.text, 20u) : len;
+  printClipped(4, 28, s.alert.text, line1);
+  if (line1 < len) {
+    printClipped(4, 43, s.alert.text + line1, 20u);
+  }
+
+  // Muted bottom line keeps lastFinal visible for non-critical alerts.
+  if (s.alert.severity < HUD_SEV_CRITICAL) {
+    const char *keep = s.lastFinal[0] ? s.lastFinal : s.liveText;
+    if (keep[0] != '\0') {
+      for (int x = 0; x < 128; x += 2) oled.drawPixel(x, 51);
+      oled.setFont(u8g2_font_5x8_tf);
+      size_t klen = strlen(keep);
+      size_t start = klen > 25u ? (klen - 25u) : 0u;
+      while (start < klen && (((uint8_t)keep[start]) & 0xC0u) == 0x80u) start++;
+      printClipped(0, 62, keep + start, 25u);
+    }
+  }
+}
+
+static void drawCard(const HudState &s, int slot, bool isGlance) {
+  if (slot < 0 || slot >= (int)HUD_CARD_SLOTS || !s.cards[slot].active) {
+    drawStatus();
+    return;
+  }
+  const HudCard &card = s.cards[slot];
+
+  // Inverted 12px title bar.
+  oled.setDrawColor(1);
+  oled.drawBox(0, 0, 128, 12);
+  oled.setDrawColor(0);
+  oled.setFont(u8g2_font_6x12_tf);
+  printClipped(2, 10, card.title, isGlance ? 19u : 21u);
+  if (isGlance) {
+    oled.setCursor(120, 10);
+    oled.print("^");
+  }
+  oled.setDrawColor(1);
+
+  // Up to 3 body lines (21 chars/line).
+  for (int i = 0; i < card.lineCount && i < HUD_CARD_BODY_LINES; i++) {
+    printClipped(0, 26 + i * 14, card.lines[i], 21u);
+  }
+}
+
+static void drawRadarStrip(const HudState &s) {
+  const char *turnText = s.radar.turnLabel[0] ? s.radar.turnLabel
+                         : s.radar.yourTurn   ? "YOUR TURN"
+                         : s.radar.warn5s     ? "5s WARN"
+                         : s.radar.takeTurns  ? "TURNS"
+                                              : "";
+  int x0 = 4, x1 = 123;
+  if (turnText[0] != '\0') {
+    x0 = 2;
+    x1 = 68;
+    oled.setFont(u8g2_font_5x8_tf);
+    if (s.radar.yourTurn || s.radar.warn5s) {
+      oled.setDrawColor(1);
+      oled.drawBox(71, 0, 57, 9);
+      oled.setDrawColor(0);
+      printClipped(73, 7, turnText, 10u);
+      oled.setDrawColor(1);
+    } else {
+      printClipped(73, 7, turnText, 10u);
+    }
+  }
+
+  int cx = (x0 + x1) / 2;
+  for (int x = x0; x <= x1; x += 3) oled.drawPixel(x, 8);
+  oled.drawVLine(cx, 6, 4);
+
+  for (int i = 0; i < s.radar.pipCount && i < HUD_MAX_RADAR_PIPS; i++) {
+    int deg = s.radar.pips[i].bearingDeg;
+    if (deg < -60) deg = -60;
+    if (deg > 60) deg = 60;
+    int px = x0 + ((deg + 60) * (x1 - x0)) / 120;
+    if (s.radar.pips[i].active) {
+      oled.drawBox(px - 2, 2, 5, 5);
+      oled.drawPixel(px, 7);
+    } else {
+      oled.drawFrame(px - 1, 3, 3, 3);
+    }
+  }
+}
+
+static void drawCaption(const HudState &s, uint32_t now) {
+  if (hud_radar_is_fresh(&s, now)) {
+    drawRadarStrip(s);
+  } else if (s.speaker != 0) {
+    oled.setFont(u8g2_font_6x12_tf);
+    oled.setCursor(0, 10);
+    oled.print(s.speaker);
+    if (s.captionBearingKnown) { oled.print(" "); oled.print(arrowFor((float)s.captionBearing)); }
+  }
+  oled.setFont(u8g2_font_6x12_tf);
+  const char *text = s.liveText[0] ? s.liveText : s.lastFinal;
+  size_t len = strlen(text);
+  const size_t cols = 21u, rows = 4u, maxChars = cols * rows;
+  size_t start = len > maxChars ? (len - maxChars) : 0u;
+  while (start < len && (((uint8_t)text[start]) & 0xC0u) == 0x80u) start++;
+  size_t pos = start;
+  for (size_t row = 0u; row < rows && pos < len; row++) {
+    size_t rem = len - pos;
+    size_t step = rem > cols ? hud_utf8_trim_len(text + pos, cols) : rem;
+    if (step == 0u) break;
+    printClipped(0, 24 + (int)row * 12, text + pos, step);
+    pos += step;
   }
 }
 
 static void draw() {
   if (!hasScreen) return;
+  static HudState snap;
+  uint32_t now = (uint32_t)millis();
+  portENTER_CRITICAL(&hudMux);
+  snap = hud;
+  portEXIT_CRITICAL(&hudMux);
+
   oled.clearBuffer();
-  bool captions = (liveText.length() || lastFinal.length()) && millis() - lastCaptionAt < 20000;
-  if (captions) drawCaption(); else drawStatus();
+  HudView view = hud_active_view(&snap, now);
+  if (view == HUD_VIEW_ALERT) {
+    drawAlert(snap);
+  } else if (view == HUD_VIEW_GLANCE_CARD) {
+    drawCard(snap, hud_select_card(&snap, now, 1), true);
+  } else if (view == HUD_VIEW_ACTIVE_CARD) {
+    drawCard(snap, hud_select_card(&snap, now, 0), false);
+  } else if (view == HUD_VIEW_CAPTIONS) {
+    drawCaption(snap, now);
+  } else {
+    drawStatus();
+  }
   oled.sendBuffer();
 }
 
@@ -476,6 +620,7 @@ void setup() {
     xTaskCreatePinnedToCore(soundTask, "sound", 8192, NULL, 2, NULL, 1);
   }
   if (hasCamera) xTaskCreatePinnedToCore(cameraTask, "camera", 16384, NULL, 1, NULL, 0);
+  hud_init(&hud);
   startLink();
 
   Serial.printf("HearAura Glasses. screen:%d motion:%d camera:%d strip:%d row:%d\n", hasScreen, hasMotion, hasCamera, hasStrip, micsInRow);
@@ -485,6 +630,12 @@ void setup() {
 void loop() {
   static unsigned long lastReport = 0, lastDraw = 0;
   readMotion();
+  uint32_t now = (uint32_t)millis();
+  int ticked = 0;
+  portENTER_CRITICAL(&hudMux);
+  ticked = hud_tick(&hud, now, hasMotion ? pitchDeg : 0.0f);
+  portEXIT_CRITICAL(&hudMux);
+  if (ticked) dirty = true;
   if (millis() - lastReport >= 100) {
     lastReport = millis();
     if (hasStrip) readStrip();

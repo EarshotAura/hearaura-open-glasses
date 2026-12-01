@@ -1,0 +1,3305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HearAura Open Glasses Workbench | Protocol v1.1 Simulator</title>
+  <style>
+    :root {
+      --bg: #090d13;
+      --bg-elev: #111822;
+      --bg-card: #151f2d;
+      --bg-inset: #0c121a;
+      --border: #223044;
+      --border-hi: #334a66;
+      --text: #e6eef8;
+      --muted: #8ea1b8;
+      --dim: #5d728a;
+      --green: #5cff9d;
+      --green-dim: rgba(92, 255, 157, 0.14);
+      --cyan: #38bdf8;
+      --cyan-dim: rgba(56, 189, 248, 0.14);
+      --violet: #a78bfa;
+      --amber: #f59e0b;
+      --amber-dim: rgba(245, 158, 11, 0.16);
+      --red: #f87171;
+      --red-dim: rgba(248, 113, 113, 0.16);
+      --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: radial-gradient(circle at 20% 0%, #101b29 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+
+    /* Top bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      background: rgba(9, 13, 19, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 650;
+      letter-spacing: 0.01em;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--muted);
+      font-size: 11px;
+      font-family: var(--font-mono);
+      white-space: nowrap;
+    }
+
+    .pill.green { color: var(--green); border-color: rgba(92, 255, 157, 0.35); background: var(--green-dim); }
+    .pill.cyan { color: var(--cyan); border-color: rgba(56, 189, 248, 0.35); background: var(--cyan-dim); }
+    .pill.amber { color: var(--amber); border-color: rgba(245, 158, 11, 0.4); background: var(--amber-dim); }
+    .pill.red { color: var(--red); border-color: rgba(248, 113, 113, 0.4); background: var(--red-dim); }
+
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .seg {
+      display: inline-flex;
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .seg button:hover { color: var(--text); }
+    .seg button.active {
+      background: #1d2c40;
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px var(--border-hi);
+    }
+
+    .seg button.active.warn {
+      background: rgba(245, 158, 11, 0.2);
+      color: #fde68a;
+      box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.5);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border-hi);
+      background: #182536;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 550;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .btn:hover { background: #213249; border-color: #4a678c; }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary {
+      background: rgba(92, 255, 157, 0.16);
+      border-color: rgba(92, 255, 157, 0.45);
+      color: var(--green);
+    }
+    .btn.primary:hover { background: rgba(92, 255, 157, 0.24); }
+    .btn.danger {
+      background: var(--red-dim);
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fecaca;
+    }
+    .btn.amber {
+      background: var(--amber-dim);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+    }
+    .btn.sm { padding: 4px 8px; font-size: 11px; }
+
+    /* Main container */
+    .shell {
+      max-width: 1560px;
+      margin: 0 auto;
+      padding: 14px 16px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Hardware Viewports Grid */
+    .viewports-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .viewports-grid.single {
+      grid-template-columns: minmax(0, 980px);
+      justify-content: center;
+    }
+
+    @media (max-width: 1180px) {
+      .viewports-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-hd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      background: rgba(21, 31, 45, 0.72);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-title {
+      font-size: 12px;
+      font-weight: 650;
+      letter-spacing: 0.02em;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .card-body {
+      padding: 12px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .vp-hidden { display: none !important; }
+
+    /* Viewport 1: 128x64 OLED */
+    .oled-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 40%, #141c27, #06090e 85%);
+      border: 1px solid #1b2736;
+      border-radius: 10px;
+      padding: 16px 12px;
+      min-height: 268px;
+      gap: 10px;
+    }
+
+    .oled-bezel {
+      position: relative;
+      padding: 10px;
+      border-radius: 9px;
+      background: #070a0f;
+      border: 2px solid #263448;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6), inset 0 0 16px rgba(0, 0, 0, 0.9);
+      width: 100%;
+      max-width: 536px;
+      display: flex;
+      justify-content: center;
+    }
+
+    #oledCanvas {
+      width: 100%;
+      max-width: 512px;
+      aspect-ratio: 2 / 1;
+      height: auto;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      background: #000;
+      border: 1px solid #152230;
+      display: block;
+    }
+
+    .oled-meta {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Viewport 2: 1080p Optical See-Through Display Glasses */
+    .xr-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      min-height: 268px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #233348;
+      background:
+        radial-gradient(ellipse at 50% 45%, rgba(40, 62, 92, 0.34) 0%, rgba(12, 18, 28, 0.85) 68%, #040609 100%),
+        linear-gradient(180deg, #101926 0%, #0a1019 55%, #070b11 100%);
+      transition: background 0.2s ease;
+      user-select: none;
+    }
+
+    .xr-stage.waveguide {
+      background: #000000;
+      border-color: rgba(92, 255, 157, 0.35);
+    }
+
+    .xr-reticle {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .xr-horizon {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 52%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent 4%, rgba(148, 178, 212, 0.22) 25%, rgba(148, 178, 212, 0.32) 50%, rgba(148, 178, 212, 0.22) 75%, transparent 96%);
+    }
+
+    .xr-stage.waveguide .xr-horizon {
+      background: linear-gradient(90deg, transparent 4%, rgba(92, 255, 157, 0.28) 50%, transparent 96%);
+    }
+
+    .xr-fov-ticks {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: rgba(160, 188, 220, 0.55);
+      pointer-events: none;
+    }
+
+    .xr-stage.waveguide .xr-fov-ticks {
+      color: rgba(92, 255, 157, 0.55);
+    }
+
+    .xr-glance-strip {
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      transform: translate(-50%, -120%);
+      width: min(86%, 350px);
+      padding: 8px 11px;
+      border-radius: 9px;
+      background: rgba(11, 18, 28, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transition: transform 0.22s ease, opacity 0.22s ease;
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    .xr-glance-strip.visible {
+      transform: translate(-50%, 0);
+      opacity: 1;
+    }
+
+    .xr-stage.waveguide .xr-glance-strip {
+      background: rgba(0, 0, 0, 0.94);
+      border-color: var(--green);
+      color: var(--green);
+      box-shadow: 0 0 12px rgba(92, 255, 157, 0.22);
+    }
+
+    .xr-glance-title {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--cyan);
+      margin-bottom: 3px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .xr-stage.waveguide .xr-glance-title { color: var(--green); }
+
+    .xr-glance-lines {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.35;
+      color: var(--text);
+    }
+
+    .xr-stage.waveguide .xr-glance-lines { color: var(--green); }
+
+    .xr-alert-pill {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      z-index: 14;
+      background: rgba(245, 158, 11, 0.22);
+      border: 1px solid var(--amber);
+      color: #fef3c7;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+      white-space: nowrap;
+    }
+
+    .xr-alert-pill.visible { display: inline-flex; }
+    .xr-alert-pill.sev-3 { background: rgba(239, 68, 68, 0.32); border-color: #f87171; color: #fee2e2; }
+    .xr-alert-pill.sev-2 { background: rgba(245, 158, 11, 0.3); border-color: #fbbf24; color: #fef3c7; }
+    .xr-alert-pill.sev-0 { background: rgba(56, 189, 248, 0.22); border-color: var(--cyan); color: #e0f2fe; }
+
+    .xr-stage.waveguide .xr-alert-pill {
+      background: #000;
+      border: 1.5px solid var(--green);
+      color: var(--green);
+      box-shadow: 0 0 12px rgba(92, 255, 157, 0.35);
+    }
+
+    .xr-turn-banner {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(17, 24, 34, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      color: var(--cyan);
+      z-index: 10;
+    }
+
+    .xr-turn-banner.visible { display: inline-flex; }
+    .xr-turn-banner.your-turn { border-color: var(--green); color: var(--green); background: rgba(92, 255, 157, 0.14); }
+    .xr-turn-banner.warn { border-color: var(--amber); color: #fde68a; background: rgba(245, 158, 11, 0.22); }
+    .xr-stage.waveguide .xr-turn-banner {
+      background: #000;
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    .xr-chevron {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(15, 23, 34, 0.86);
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      z-index: 11;
+    }
+
+    .xr-chevron.left { left: 8px; }
+    .xr-chevron.right { right: 8px; }
+    .xr-chevron.visible { display: flex; }
+    .xr-stage.waveguide .xr-chevron {
+      background: #000;
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    .xr-world-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .xr-speaker-card {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 158px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(12, 18, 28, 0.8);
+      border: 1px solid rgba(148, 178, 212, 0.35);
+      backdrop-filter: blur(4px);
+      transition: left 0.08s linear, top 0.08s linear, opacity 0.16s ease, border-color 0.16s ease;
+    }
+
+    .xr-speaker-card.speaking {
+      background: rgba(14, 24, 36, 0.92);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .xr-stage.waveguide .xr-speaker-card {
+      background: rgba(0, 0, 0, 0.9);
+      border-color: rgba(92, 255, 157, 0.5) !important;
+      color: var(--green);
+      box-shadow: none;
+    }
+
+    .xr-stage.waveguide .xr-speaker-card.speaking {
+      border-color: var(--green) !important;
+      box-shadow: 0 0 10px rgba(92, 255, 157, 0.25);
+    }
+
+    .xr-sp-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    .xr-sp-text {
+      font-size: 11px;
+      line-height: 1.3;
+      color: #eef5ff;
+      word-break: break-word;
+    }
+
+    .xr-stage.waveguide .xr-sp-text,
+    .xr-stage.waveguide .xr-sp-head {
+      color: var(--green) !important;
+    }
+
+    /* Viewport 3: Table-Top 4-Mic Strip */
+    .strip-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 80%, #141e2c, #070b10 85%);
+      border: 1px solid #1b2736;
+      border-radius: 10px;
+      padding: 8px;
+      min-height: 268px;
+      gap: 6px;
+    }
+
+    #stripCanvas {
+      width: 100%;
+      max-width: 470px;
+      height: auto;
+      aspect-ratio: 460 / 260;
+      cursor: crosshair;
+      display: block;
+    }
+
+    /* Lower Workbench: Sensor Deck + Scenarios & Inspector */
+    .workbench-grid {
+      display: grid;
+      grid-template-columns: 390px minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+    }
+
+    @media (max-width: 1060px) {
+      .workbench-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Sensor Deck */
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 8px 10px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+
+    .slider-row .val {
+      font-family: var(--font-mono);
+      font-weight: 650;
+      color: var(--cyan);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .pitch-track-wrap {
+      position: relative;
+      padding-top: 2px;
+      padding-bottom: 14px;
+    }
+
+    .pitch-marker {
+      position: absolute;
+      top: 20px;
+      transform: translateX(-50%);
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--green);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .pitch-marker::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: -15px;
+      width: 2px;
+      height: 12px;
+      background: var(--green);
+      transform: translateX(-50%);
+    }
+
+    .room-pad-wrap {
+      position: relative;
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #roomCanvas {
+      width: 100%;
+      max-width: 340px;
+      aspect-ratio: 1 / 1;
+      border-radius: 8px;
+      background: #080d14;
+      cursor: grab;
+      touch-action: none;
+      display: block;
+    }
+
+    #roomCanvas:active { cursor: grabbing; }
+
+    .sensors-hex-box {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      color: var(--muted);
+      word-break: break-all;
+    }
+
+    .sensors-hex-box strong { color: var(--cyan); }
+
+    /* Scenario Tabs & Composer */
+    .scenario-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .sc-tab {
+      border: 1px solid var(--border);
+      background: var(--bg-inset);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 550;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .sc-tab:hover { color: var(--text); border-color: var(--border-hi); }
+    .sc-tab.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #e0f2fe;
+    }
+
+    .sc-panel {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .sc-panel.active { display: flex; }
+
+    .sc-desc {
+      color: var(--muted);
+      font-size: 12px;
+      margin: 0;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+    }
+
+    /* Commissioning Venue Floorplan Grid */
+    .venue-wrap {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 230px;
+      gap: 12px;
+      align-items: start;
+    }
+
+    @media (max-width: 720px) {
+      .venue-wrap { grid-template-columns: 1fr; }
+    }
+
+    .venue-stage {
+      background: #080d14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .venue-front {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px dashed rgba(56, 189, 248, 0.45);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--cyan);
+    }
+
+    .venue-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .seat-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 7px 4px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #121c29;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .seat-btn:hover { border-color: var(--cyan); transform: translateY(-1px); }
+    .seat-btn.pass { border-color: rgba(92, 255, 157, 0.3); }
+    .seat-btn.marginal { border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.08); }
+    .seat-btn.dead { border-color: rgba(248, 113, 113, 0.55); background: rgba(248, 113, 113, 0.12); color: #fecaca; }
+    .seat-btn.selected {
+      box-shadow: 0 0 0 2px var(--cyan);
+      background: rgba(56, 189, 248, 0.22);
+    }
+
+    .seat-sub {
+      font-size: 9px;
+      color: var(--muted);
+    }
+
+    .venue-telemetry {
+      background: #0d141f;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* Composer Form */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 550;
+    }
+
+    .field input[type="text"],
+    .field input[type="number"],
+    .field select,
+    .field textarea {
+      background: #0b111a;
+      border: 1px solid var(--border-hi);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 6px 8px;
+      outline: none;
+    }
+
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      border-color: var(--cyan);
+    }
+
+    .field textarea {
+      min-height: 76px;
+      resize: vertical;
+      line-height: 1.35;
+    }
+
+    .check-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      padding: 4px 0;
+    }
+
+    .check-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    /* Live Hex BLE Frame Inspector */
+    .inspector-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hex-bytes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 9px;
+      background: #070b10;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    .hb {
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: #131d2b;
+      color: #cbd5e1;
+    }
+
+    .hb.k { background: rgba(56, 189, 248, 0.22); color: #7dd3fc; font-weight: 700; }
+    .hb.a { background: rgba(167, 139, 250, 0.22); color: #d8b4fe; font-weight: 700; }
+    .hb.b { background: rgba(245, 158, 11, 0.22); color: #fcd34d; font-weight: 700; }
+    .hb.f { background: rgba(92, 255, 157, 0.2); color: #86efac; font-weight: 700; }
+
+    .inspector-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    .wire-log {
+      max-height: 148px;
+      overflow-y: auto;
+      background: #070b10;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .log-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 8px;
+      padding: 4px 6px;
+      border-radius: 5px;
+      background: rgba(21, 31, 45, 0.55);
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+
+    .log-item:hover { border-color: var(--border-hi); }
+    .log-item.downgraded { border-color: rgba(245, 158, 11, 0.4); }
+    .log-item.skipped { opacity: 0.72; border-color: rgba(248, 113, 113, 0.35); }
+    .log-time { color: var(--dim); }
+    .log-kind { color: var(--cyan); font-weight: 700; }
+    .log-text { color: var(--text); flex: 1; min-width: 140px; }
+    .log-hex { color: var(--muted); font-size: 10px; }
+
+    .about-pre {
+      margin: 0;
+      padding: 7px 9px;
+      background: #070b10;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--green);
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .status-note {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot" id="livePulseDot"></span>
+      <h1>HearAura Open Glasses Workbench</h1>
+      <span class="pill cyan">Protocol v1.1 (link: 1)</span>
+      <span class="pill" id="aboutKindsPill">kinds: [1,2,3,4,5,6,7]</span>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="seg" id="viewportModeSeg" role="tablist" aria-label="Hardware Viewport Mode">
+        <button class="active" data-vp="all">Compare All 3</button>
+        <button data-vp="oled">1. One-Eye OLED</button>
+        <button data-vp="xr">2. Display Glasses</button>
+        <button data-vp="strip">3. Table Strip</button>
+      </div>
+
+      <div class="seg" id="fwModeTopSeg" aria-label="Firmware Target">
+        <button class="active" data-fw="0.5.0">v0.5.0 (1..7)</button>
+        <button data-fw="0.4.0">Legacy v0.4.0</button>
+      </div>
+
+      <button class="btn sm" id="bridgeBtn" title="Sync with local hosts/sim/bridge.py">Bridge: Offline</button>
+      <button class="btn sm" id="bleBtn" title="Connect to real ESP32-S3 glasses over Web Bluetooth">Web BLE</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- 3 Live Hardware Viewports -->
+    <section class="viewports-grid" id="viewportsGrid">
+      <!-- Viewport 1: 128x64 One-Eye HUD -->
+      <article class="card" id="vpOled">
+        <div class="card-hd">
+          <div class="card-title">
+            <span>1. One-Eye HUD</span>
+            <span class="pill">128x64 SSD1306</span>
+          </div>
+          <div class="seg" id="oledColorSeg">
+            <button class="active" data-oled-color="#eaf6ff">White OLED</button>
+            <button data-oled-color="#5cff9d">Green HUD</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="oled-stage">
+            <div class="oled-bezel">
+              <canvas id="oledCanvas" width="128" height="64"></canvas>
+            </div>
+            <div class="oled-meta">
+              <span>VIEW: <strong id="oledViewLabel" style="color:var(--green)">STATUS</strong></span>
+              <span>GLANCE: <strong id="oledGlanceLabel">OFF</strong></span>
+              <span>TTL: <strong id="oledTtlLabel">-</strong></span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Viewport 2: Bought Display Glasses + Sensor Pod -->
+      <article class="card" id="vpXr">
+        <div class="card-hd">
+          <div class="card-title">
+            <span>2. Display Glasses + Sensor Pod</span>
+            <span class="pill">1080p 45 deg FOV</span>
+          </div>
+          <div class="seg" id="xrOpticsSeg">
+            <button class="active" data-xr="color">Full-Color XR</button>
+            <button data-xr="waveguide">Mono Waveguide</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="xr-stage" id="xrStage">
+            <div class="xr-reticle">
+              <div class="xr-horizon" id="xrHorizon"></div>
+              <div class="xr-fov-ticks">
+                <span>-22.5 deg</span>
+                <span>-11 deg</span>
+                <span id="xrCenterYaw">YAW 0 deg</span>
+                <span>+11 deg</span>
+                <span>+22.5 deg</span>
+              </div>
+            </div>
+
+            <div class="xr-glance-strip" id="xrGlanceStrip">
+              <div class="xr-glance-title">
+                <span id="xrGlanceTitle">HEAD-UP GLANCE</span>
+                <span id="xrGlanceMeta">SLOT 1</span>
+              </div>
+              <div class="xr-glance-lines" id="xrGlanceLines"></div>
+            </div>
+
+            <div class="xr-alert-pill" id="xrAlertPill">
+              <span id="xrAlertArrow">*</span>
+              <span id="xrAlertText">ALERT</span>
+            </div>
+
+            <div class="xr-chevron left" id="xrChevLeft">
+              <span>&lt;&lt;&lt;</span>
+              <span id="xrChevLeftLabel">-40 deg</span>
+            </div>
+            <div class="xr-chevron right" id="xrChevRight">
+              <span>&gt;&gt;&gt;</span>
+              <span id="xrChevRightLabel">+40 deg</span>
+            </div>
+
+            <div class="xr-world-layer" id="xrWorldLayer"></div>
+
+            <div class="xr-turn-banner" id="xrTurnBanner">TAKE TURNS</div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Viewport 3: Table-Top 4-Mic Strip -->
+      <article class="card" id="vpStrip">
+        <div class="card-hd">
+          <div class="card-title">
+            <span>3. Table-Top 4-Mic Strip</span>
+            <span class="pill">XVF3800 180 deg DOA</span>
+          </div>
+          <span class="pill" id="stripDoaPill">DOA: listening</span>
+        </div>
+        <div class="card-body">
+          <div class="strip-stage">
+            <canvas id="stripCanvas" width="460" height="260"></canvas>
+            <div class="oled-meta">
+              <span>Click semicircle to ping voice DOA</span>
+              <span id="stripDbLabel">Ambient: 48 dB</span>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Lower Workbench -->
+    <section class="workbench-grid">
+      <!-- Left Column: Virtual Sensor Deck -->
+      <aside class="card">
+        <div class="card-hd">
+          <div class="card-title">Virtual Sensor Deck</div>
+          <button class="btn sm" id="resetSensorsBtn">Center Head</button>
+        </div>
+        <div class="card-body">
+          <div class="slider-group">
+            <div class="slider-row">
+              <span>Head Yaw (-90 deg .. +90 deg)</span>
+              <span class="val" id="yawVal">0 deg</span>
+            </div>
+            <input type="range" id="yawSlider" min="-90" max="90" step="1" value="0" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-row">
+              <span>Head Pitch (-20 deg .. +35 deg)</span>
+              <span>
+                <span class="val" id="pitchVal">0 deg</span>
+                <span class="pill" id="glancePill" style="margin-left:5px">LEVEL</span>
+              </span>
+            </div>
+            <div class="pitch-track-wrap">
+              <input type="range" id="pitchSlider" min="-20" max="35" step="1" value="0" />
+              <!-- +18 deg in [-20..35] is (38/55) = 69.1% -->
+              <span class="pitch-marker" style="left:69.1%">+18 deg Head-Up Glance</span>
+            </div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-row">
+              <span>Ambient Room Level</span>
+              <span class="val" id="dbVal">48 dB</span>
+            </div>
+            <input type="range" id="dbSlider" min="35" max="100" step="1" value="48" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-row">
+              <span>Firmware Target (ABOUT.kinds)</span>
+              <span class="pill green" id="fwStatusPill">v0.5.0</span>
+            </div>
+            <div class="seg" id="fwModeDeckSeg" style="width:100%; justify-content:space-between;">
+              <button class="active" data-fw="0.5.0" style="flex:1">v0.5.0 (kinds 1..7)</button>
+              <button data-fw="0.4.0" style="flex:1">Legacy v0.4.0 (fallback)</button>
+            </div>
+            <pre class="about-pre" id="aboutJsonPre"></pre>
+          </div>
+
+          <div class="room-pad-wrap">
+            <div class="slider-row" style="width:100%">
+              <span style="font-weight:600; font-size:12px">Draggable 3-Speaker Room Pad</span>
+              <span class="status-note">Drag Alex / Priya / Marcus</span>
+            </div>
+            <canvas id="roomCanvas" width="340" height="340"></canvas>
+            <div class="btn-row" style="width:100%; justify-content:space-between">
+              <span class="status-note" id="activeSpeakerNote">Active: Priya (0 deg, 1.9m)</span>
+              <label style="font-size:11px; color:var(--muted); display:inline-flex; align-items:center; gap:4px; cursor:pointer">
+                <input type="checkbox" id="extSensorsChk" /> 16B ext SENSORS
+              </label>
+            </div>
+          </div>
+
+          <div class="sensors-hex-box">
+            <div>SENSORS (...0003) <span id="sensorsLenLabel">12 B</span>:</div>
+            <strong id="sensorsHexOut">00 00 00 00 00 00 FF 7F FF 7F 00 00</strong>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Column: 5 One-Click Scenarios + Live Hex BLE Frame Inspector -->
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <section class="card">
+          <div class="card-hd">
+            <div class="card-title">
+              <span>Scenario Players &amp; Live Host-Plugin Composer</span>
+              <span class="pill" id="scenarioStatePill">Idle</span>
+            </div>
+            <div class="btn-row">
+              <button class="btn sm danger" id="stopScenarioBtn">Stop</button>
+              <button class="btn sm" id="clearHudBtn">Clear HUD</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="scenario-tabs" id="scenarioTabs">
+              <button class="sc-tab active" data-sc="radar">1. Spatial Radar + Take Turns</button>
+              <button class="sc-tab" data-sc="alerts">2. Sound-Marker Alerts</button>
+              <button class="sc-tab" data-sc="glance">3. Glanceable Follow-Ups</button>
+              <button class="sc-tab" data-sc="commission">4. Room Commissioning Walk</button>
+              <button class="sc-tab" data-sc="composer">5. Open Host-Plugin Composer</button>
+            </div>
+
+            <!-- Scenario 1: Spatial Speaker Radar + Take Turns -->
+            <div class="sc-panel active" id="sc-radar">
+              <p class="sc-desc">
+                Streams an animated 3-speaker meeting (Alex -38 deg, Priya 0 deg, Marcus +42 deg) with live
+                <strong>RADAR (kind=7)</strong> pips and a Take-Turns queue countdown:
+                <code>NEXT IN LINE</code> -&gt; <code>YOUR TURN 18s</code> -&gt; <code>5s WARN</code>.
+              </p>
+              <div class="btn-row">
+                <button class="btn primary" id="playRadarBtn">Play Spatial Radar + Take Turns</button>
+                <button class="btn sm" id="stepTurnNextBtn">Cue: NEXT IN LINE</button>
+                <button class="btn sm" id="stepTurnYoursBtn">Cue: YOUR TURN 18s</button>
+                <button class="btn sm amber" id="stepTurnWarnBtn">Cue: 5s WARN</button>
+              </div>
+              <div class="status-note" id="radarScenarioLog">Ready. Drag speakers on the room pad while playing to watch bearings update live.</div>
+            </div>
+
+            <!-- Scenario 2: Ambient Sound-Marker Alerts -->
+            <div class="sc-panel" id="sc-alerts">
+              <p class="sc-desc">
+                Fires directional <strong>ALERT (kind=5)</strong> frames over active captions. Normal alerts auto-expire in
+                <code>4s</code>, urgent/critical alerts in <code>8s</code>, proving <code>lastFinal</code> is preserved intact when the overlay clears.
+              </p>
+              <div class="btn-row">
+                <button class="btn primary" id="playAlertsSeqBtn">Play Full Alert Demo</button>
+                <button class="btn sm danger" data-fire-alert="smoke">Smoke Alarm (Critical 8s)</button>
+                <button class="btn sm" data-fire-alert="doorbell">Doorbell (Notice 4s)</button>
+                <button class="btn sm amber" data-fire-alert="name">Name Callout (Urgent 8s)</button>
+                <button class="btn sm" data-fire-alert="loud">Loud Room (Notice 4s)</button>
+                <button class="btn sm" data-fire-alert="clear">Send clear_alert</button>
+              </div>
+              <div class="status-note" id="alertScenarioLog">Active caption preserved under alerts: check OLED bottom line and watch caption return after TTL.</div>
+            </div>
+
+            <!-- Scenario 3: Glanceable Follow-Ups Card -->
+            <div class="sc-panel" id="sc-glance">
+              <p class="sc-desc">
+                Loads a <code>glance_only</code> Follow-Ups <strong>CARD (kind=6, slot=1)</strong> without interrupting active speech,
+                then animates Head Pitch smoothly past <code>+18 deg</code> to reveal it and back below <code>+13 deg</code> to return to captions.
+              </p>
+              <div class="btn-row">
+                <button class="btn primary" id="playGlanceBtn">Play Head-Up Glance Sequence</button>
+                <button class="btn sm" id="loadGlanceCardBtn">Load Slot 1 Card Only</button>
+                <button class="btn sm" id="pitchUpBtn">Look Up (+24 deg)</button>
+                <button class="btn sm" id="pitchLevelBtn">Look Level (0 deg)</button>
+                <button class="btn sm" id="clearGlanceSlotBtn">Clear Slot 1</button>
+              </div>
+              <div class="status-note" id="glanceScenarioLog">Tip: Toggle Legacy v0.4.0 to see Rule 4 skip glance_only cards so old glasses are not interrupted.</div>
+            </div>
+
+            <!-- Scenario 4: Room Commissioning Walk -->
+            <div class="sc-panel" id="sc-commission">
+              <p class="sc-desc">
+                Click any seat in the venue grid or run the automated Commissioning Walk. Each seat pushes a live
+                <code>slot=2</code> commissioning <strong>CARD (kind=6)</strong> with <code>SIG / PA / DLY / SNR / ZONE</code> directly onto the 128x64 HUD.
+              </p>
+              <div class="btn-row">
+                <button class="btn primary" id="playWalkBtn">Auto-Walk Venue (10 Seats)</button>
+                <button class="btn sm" id="clearCommissionBtn">Clear Slot 2 Card</button>
+              </div>
+              <div class="venue-wrap">
+                <div class="venue-stage">
+                  <div class="venue-front">
+                    <span>[PA-L]</span>
+                    <span>AURACAST TX (FRONT CENTER)</span>
+                    <span>[PA-R]</span>
+                  </div>
+                  <div class="venue-grid" id="venueGrid"></div>
+                </div>
+                <div class="venue-telemetry" id="venueTelemetry">
+                  <div style="color:var(--cyan); font-weight:700">SEAT TELEMETRY</div>
+                  <div>Click any seat to measure &amp; push CARD slot=2.</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Scenario 5: Open Host-Plugin Live Composer -->
+            <div class="sc-panel" id="sc-composer">
+              <p class="sc-desc">
+                Build any Protocol v1.1 frame from scratch, test multi-frame UTF-8 chunking at small MTU, and push live to all 3 viewports (plus local bridge or Web BLE if connected).
+              </p>
+              <div class="btn-row">
+                <button class="btn sm" data-preset="ha-door">Preset: Smart Door Alert</button>
+                <button class="btn sm" data-preset="calendar">Preset: Glance Calendar Card</button>
+                <button class="btn sm" data-preset="plugin4">Preset: Plugin Slot 4 Telemetry</button>
+                <button class="btn sm" data-preset="mtu-chunk">Preset: Long UTF-8 Chunk Test (MTU 23)</button>
+              </div>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label for="cmpKind">Frame Kind</label>
+                  <select id="cmpKind">
+                    <option value="6" selected>6 = CARD</option>
+                    <option value="5">5 = ALERT</option>
+                    <option value="7">7 = RADAR</option>
+                    <option value="1">1 = LIVE</option>
+                    <option value="2">2 = FINAL</option>
+                    <option value="4">4 = NOTE</option>
+                    <option value="3">3 = CLEAR</option>
+                  </select>
+                </div>
+
+                <div class="field" id="cmpArg1Wrap">
+                  <label for="cmpArg1" id="cmpArg1Label">Slot (0..15)</label>
+                  <input type="number" id="cmpArg1" min="0" max="255" value="4" />
+                </div>
+
+                <div class="field" id="cmpAlertCodeWrap" style="display:none">
+                  <label for="cmpAlertCode">Alert Code</label>
+                  <select id="cmpAlertCode">
+                    <option value="0">0 = generic</option>
+                    <option value="1">1 = alarm/smoke</option>
+                    <option value="2">2 = siren</option>
+                    <option value="3" selected>3 = doorbell</option>
+                    <option value="4">4 = knock</option>
+                    <option value="5">5 = name</option>
+                    <option value="6">6 = baby</option>
+                    <option value="7">7 = dog</option>
+                    <option value="8">8 = loud_room</option>
+                  </select>
+                </div>
+
+                <div class="field" id="cmpSeverityWrap" style="display:none">
+                  <label for="cmpSeverity">Severity (bits 1..2)</label>
+                  <select id="cmpSeverity">
+                    <option value="0">0 = info (4s)</option>
+                    <option value="1" selected>1 = notice (4s)</option>
+                    <option value="2">2 = urgent (8s)</option>
+                    <option value="3">3 = critical (8s)</option>
+                  </select>
+                </div>
+
+                <div class="field" id="cmpTtlWrap">
+                  <label for="cmpTtl">Card TTL (bits 3..4)</label>
+                  <select id="cmpTtl">
+                    <option value="0">0 = sticky</option>
+                    <option value="1">1 = 6s</option>
+                    <option value="2" selected>2 = 15s</option>
+                    <option value="3">3 = 60s</option>
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label for="cmpBearing">Bearing deg (blank = 0x80)</label>
+                  <input type="number" id="cmpBearing" min="-180" max="180" step="2" placeholder="0x80 unknown" />
+                </div>
+
+                <div class="field">
+                  <label for="cmpMtu">BLE MTU (bytes)</label>
+                  <select id="cmpMtu">
+                    <option value="247" selected>247 (standard iOS/ESP32)</option>
+                    <option value="64">64 (medium chunks)</option>
+                    <option value="23">23 (min BLE 4.0 chunks)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="check-row" id="cmpCardFlags">
+                <label><input type="checkbox" id="cmpGlance" /> glance_only (bit 1)</label>
+                <label><input type="checkbox" id="cmpClear" /> clear_slot (bit 2)</label>
+              </div>
+              <div class="check-row" id="cmpAlertFlags" style="display:none">
+                <label><input type="checkbox" id="cmpClearAlert" /> clear_alert (bit 3)</label>
+              </div>
+              <div class="check-row" id="cmpRadarFlags" style="display:none">
+                <label><input type="checkbox" id="cmpTakeTurns" checked /> take_turns_on (bit 1)</label>
+                <label><input type="checkbox" id="cmpYourTurn" /> your_turn (bit 2)</label>
+                <label><input type="checkbox" id="cmpWarn5s" /> warn_5s (bit 3)</label>
+              </div>
+
+              <div class="field">
+                <label for="cmpText" id="cmpTextLabel">Payload UTF-8 (Line 1 = Title, Lines 2..4 = Body)</label>
+                <textarea id="cmpText">PLUGIN: WEATHER
+OUTSIDE 19C CLEAR
+WIND 8KM/H NW
+AQI 24 GOOD</textarea>
+              </div>
+
+              <div class="btn-row">
+                <button class="btn primary" id="cmpSendBtn">Send Frame Now</button>
+                <span class="status-note" id="cmpPreviewMeta">Ready to encode</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Live Hex BLE Frame Inspector -->
+        <section class="card">
+          <div class="card-hd">
+            <div class="card-title">
+              <span>Live Hex BLE Frame Inspector</span>
+              <span class="pill" id="inspChunkPill">0 chunks</span>
+              <span class="pill" id="inspBytesPill">0 B</span>
+            </div>
+            <span class="pill green" id="inspRulePill">v0.5.0 passthrough</span>
+          </div>
+          <div class="card-body inspector-box">
+            <div class="inspector-legend">
+              <span><strong style="color:#7dd3fc">[0] Kind</strong></span>
+              <span><strong style="color:#d8b4fe">[1] Arg1</strong></span>
+              <span><strong style="color:#fcd34d">[2] Bearing</strong></span>
+              <span><strong style="color:#86efac">[3] Flags</strong></span>
+              <span>[4..] UTF-8 Payload</span>
+              <span id="inspDecodedLine" style="color:var(--text)">No frame sent yet</span>
+            </div>
+            <div class="hex-bytes" id="inspHexBytes">
+              <span class="status-note">Send a scenario or composer frame to inspect exact BLE bytes.</span>
+            </div>
+            <div class="wire-log" id="wireLog"></div>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script src="./protocol.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const P = window.OpenGlassesProtocol;
+      if (!P) {
+        alert('Failed to load protocol.js');
+        return;
+      }
+
+      // =========================================================================
+      // Crisp Pixel-Exact 5x7 ASCII Bitmap Font for 128x64 SSD1306 OLED Canvas
+      // Each glyph is 5 columns (LSB = top row, bit 6 = bottom row) on a 6x10/12 grid.
+      // =========================================================================
+      const FONT_5X7 = {
+        ' ': [0x00,0x00,0x00,0x00,0x00],
+        '!': [0x00,0x00,0x5f,0x00,0x00],
+        '"': [0x00,0x07,0x00,0x07,0x00],
+        '#': [0x14,0x7f,0x14,0x7f,0x14],
+        '$': [0x24,0x2a,0x7f,0x2a,0x12],
+        '%': [0x23,0x13,0x08,0x64,0x62],
+        '&': [0x36,0x49,0x55,0x22,0x50],
+        "'": [0x00,0x05,0x03,0x00,0x00],
+        '(': [0x00,0x1c,0x22,0x41,0x00],
+        ')': [0x00,0x41,0x22,0x1c,0x00],
+        '*': [0x14,0x08,0x3e,0x08,0x14],
+        '+': [0x08,0x08,0x3e,0x08,0x08],
+        ',': [0x00,0x50,0x30,0x00,0x00],
+        '-': [0x08,0x08,0x08,0x08,0x08],
+        '.': [0x00,0x60,0x60,0x00,0x00],
+        '/': [0x20,0x10,0x08,0x04,0x02],
+        '0': [0x3e,0x51,0x49,0x45,0x3e],
+        '1': [0x00,0x42,0x7f,0x40,0x00],
+        '2': [0x42,0x61,0x51,0x49,0x46],
+        '3': [0x21,0x41,0x45,0x4b,0x31],
+        '4': [0x18,0x14,0x12,0x7f,0x10],
+        '5': [0x27,0x45,0x45,0x45,0x39],
+        '6': [0x3c,0x4a,0x49,0x49,0x30],
+        '7': [0x01,0x71,0x09,0x05,0x03],
+        '8': [0x36,0x49,0x49,0x49,0x36],
+        '9': [0x06,0x49,0x49,0x29,0x1e],
+        ':': [0x00,0x36,0x36,0x00,0x00],
+        ';': [0x00,0x56,0x36,0x00,0x00],
+        '<': [0x08,0x14,0x22,0x41,0x00],
+        '=': [0x14,0x14,0x14,0x14,0x14],
+        '>': [0x00,0x41,0x22,0x14,0x08],
+        '?': [0x02,0x01,0x51,0x09,0x06],
+        '@': [0x32,0x49,0x79,0x41,0x3e],
+        'A': [0x7e,0x11,0x11,0x11,0x7e],
+        'B': [0x7f,0x49,0x49,0x49,0x36],
+        'C': [0x3e,0x41,0x41,0x41,0x22],
+        'D': [0x7f,0x41,0x41,0x22,0x1c],
+        'E': [0x7f,0x49,0x49,0x49,0x41],
+        'F': [0x7f,0x09,0x09,0x09,0x01],
+        'G': [0x3e,0x41,0x49,0x49,0x7a],
+        'H': [0x7f,0x08,0x08,0x08,0x7f],
+        'I': [0x00,0x41,0x7f,0x41,0x00],
+        'J': [0x20,0x40,0x41,0x3f,0x01],
+        'K': [0x7f,0x08,0x14,0x22,0x41],
+        'L': [0x7f,0x40,0x40,0x40,0x40],
+        'M': [0x7f,0x02,0x0c,0x02,0x7f],
+        'N': [0x7f,0x04,0x08,0x10,0x7f],
+        'O': [0x3e,0x41,0x41,0x41,0x3e],
+        'P': [0x7f,0x09,0x09,0x09,0x06],
+        'Q': [0x3e,0x41,0x51,0x21,0x5e],
+        'R': [0x7f,0x09,0x19,0x29,0x46],
+        'S': [0x46,0x49,0x49,0x49,0x31],
+        'T': [0x01,0x01,0x7f,0x01,0x01],
+        'U': [0x3f,0x40,0x40,0x40,0x3f],
+        'V': [0x1f,0x20,0x40,0x20,0x1f],
+        'W': [0x3f,0x40,0x38,0x40,0x3f],
+        'X': [0x63,0x14,0x08,0x14,0x63],
+        'Y': [0x07,0x08,0x70,0x08,0x07],
+        'Z': [0x61,0x51,0x49,0x45,0x43],
+        '[': [0x00,0x7f,0x41,0x41,0x00],
+        '\\': [0x02,0x04,0x08,0x10,0x20],
+        ']': [0x00,0x41,0x41,0x7f,0x00],
+        '^': [0x04,0x02,0x01,0x02,0x04],
+        '_': [0x40,0x40,0x40,0x40,0x40],
+        '`': [0x00,0x01,0x02,0x04,0x00],
+        'a': [0x20,0x54,0x54,0x54,0x78],
+        'b': [0x7f,0x48,0x44,0x44,0x38],
+        'c': [0x38,0x44,0x44,0x44,0x20],
+        'd': [0x38,0x44,0x44,0x48,0x7f],
+        'e': [0x38,0x54,0x54,0x54,0x18],
+        'f': [0x08,0x7e,0x09,0x01,0x02],
+        'g': [0x0c,0x52,0x52,0x52,0x3e],
+        'h': [0x7f,0x08,0x04,0x04,0x78],
+        'i': [0x00,0x44,0x7d,0x40,0x00],
+        'j': [0x20,0x40,0x44,0x3d,0x00],
+        'k': [0x7f,0x10,0x28,0x44,0x00],
+        'l': [0x00,0x41,0x7f,0x40,0x00],
+        'm': [0x7c,0x04,0x18,0x04,0x78],
+        'n': [0x7c,0x08,0x04,0x04,0x78],
+        'o': [0x38,0x44,0x44,0x44,0x38],
+        'p': [0x7c,0x14,0x14,0x14,0x08],
+        'q': [0x08,0x14,0x14,0x18,0x7c],
+        'r': [0x7c,0x08,0x04,0x04,0x08],
+        's': [0x48,0x54,0x54,0x54,0x20],
+        't': [0x04,0x3f,0x44,0x40,0x20],
+        'u': [0x3c,0x40,0x40,0x20,0x7c],
+        'v': [0x1c,0x20,0x40,0x20,0x1c],
+        'w': [0x3c,0x40,0x30,0x40,0x3c],
+        'x': [0x44,0x28,0x10,0x28,0x44],
+        'y': [0x0c,0x50,0x50,0x50,0x3c],
+        'z': [0x44,0x64,0x54,0x4c,0x44],
+        '{': [0x00,0x08,0x36,0x41,0x00],
+        '|': [0x00,0x00,0x7f,0x00,0x00],
+        '}': [0x00,0x41,0x36,0x08,0x00],
+        '~': [0x08,0x04,0x08,0x10,0x08],
+        '\u00b0': [0x00,0x06,0x09,0x06,0x00],
+      };
+
+      // =========================================================================
+      // Core Simulator State
+      // =========================================================================
+      const glasses = new P.VirtualGlassesState({ firmwareVersion: '0.5.0', mics: 'row' });
+
+      const speakers = [
+        { id: 1, name: 'Alex',   color: '#38bdf8', x: -0.58, y: -0.74, text: 'Let us check the acoustic beamforming sweep.' },
+        { id: 2, name: 'Priya',  color: '#5cff9d', x:  0.00, y: -0.82, text: 'The room reflections settle nicely below 400 Hz.' },
+        { id: 3, name: 'Marcus', color: '#a78bfa', x:  0.60, y: -0.68, text: 'Great, I can run the venue commissioning test next.' },
+      ];
+      let activeSpeakerId = 2;
+      let oledFgColor = '#eaf6ff';
+      let xrWaveguideMode = false;
+      let includeExtSensors = false;
+      let scenarioTimers = [];
+      let pitchAnimRaf = null;
+      let wireHistory = [];
+      let latestSensorsBytes = null;
+      let stripPingAngle = null;
+      let stripPingUntil = 0;
+
+      // DOM elements
+      const oledCanvas = document.getElementById('oledCanvas');
+      const oledCtx = oledCanvas.getContext('2d');
+      const stripCanvas = document.getElementById('stripCanvas');
+      const stripCtx = stripCanvas.getContext('2d');
+      const roomCanvas = document.getElementById('roomCanvas');
+      const roomCtx = roomCanvas.getContext('2d');
+
+      const yawSlider = document.getElementById('yawSlider');
+      const pitchSlider = document.getElementById('pitchSlider');
+      const dbSlider = document.getElementById('dbSlider');
+      const yawVal = document.getElementById('yawVal');
+      const pitchVal = document.getElementById('pitchVal');
+      const dbVal = document.getElementById('dbVal');
+      const glancePill = document.getElementById('glancePill');
+      const aboutJsonPre = document.getElementById('aboutJsonPre');
+      const aboutKindsPill = document.getElementById('aboutKindsPill');
+      const fwStatusPill = document.getElementById('fwStatusPill');
+      const sensorsHexOut = document.getElementById('sensorsHexOut');
+      const sensorsLenLabel = document.getElementById('sensorsLenLabel');
+      const activeSpeakerNote = document.getElementById('activeSpeakerNote');
+      const extSensorsChk = document.getElementById('extSensorsChk');
+
+      const xrStage = document.getElementById('xrStage');
+      const xrHorizon = document.getElementById('xrHorizon');
+      const xrCenterYaw = document.getElementById('xrCenterYaw');
+      const xrWorldLayer = document.getElementById('xrWorldLayer');
+      const xrGlanceStrip = document.getElementById('xrGlanceStrip');
+      const xrGlanceTitle = document.getElementById('xrGlanceTitle');
+      const xrGlanceLines = document.getElementById('xrGlanceLines');
+      const xrGlanceMeta = document.getElementById('xrGlanceMeta');
+      const xrAlertPill = document.getElementById('xrAlertPill');
+      const xrAlertArrow = document.getElementById('xrAlertArrow');
+      const xrAlertText = document.getElementById('xrAlertText');
+      const xrChevLeft = document.getElementById('xrChevLeft');
+      const xrChevLeftLabel = document.getElementById('xrChevLeftLabel');
+      const xrChevRight = document.getElementById('xrChevRight');
+      const xrChevRightLabel = document.getElementById('xrChevRightLabel');
+      const xrTurnBanner = document.getElementById('xrTurnBanner');
+
+      // =========================================================================
+      // Optional Bridge Sync + Web Bluetooth
+      // =========================================================================
+      const bridgeBtn = document.getElementById('bridgeBtn');
+      const bleBtn = document.getElementById('bleBtn');
+
+      const bridge = new P.BridgeSyncClient({
+        onStatus: (status, url) => {
+          if (status === 'connected') {
+            bridgeBtn.textContent = 'Bridge: Live';
+            bridgeBtn.classList.add('primary');
+            bridgeBtn.title = 'Connected to ' + url;
+          } else {
+            bridgeBtn.textContent = 'Bridge: Offline';
+            bridgeBtn.classList.remove('primary');
+          }
+        },
+        onFrame: (frames) => {
+          // Incoming frames from external CLI / curl / bridge.py
+          dispatchFrames(frames, { fromBridge: true, source: 'bridge' });
+        },
+      });
+
+      // Only auto-connect when served over http/https (silent in offline file:// mode)
+      if (P.BridgeSyncClient.isHttpServed()) {
+        bridge.connect(location.origin);
+      }
+
+      bridgeBtn.addEventListener('click', () => {
+        if (bridge.connected) {
+          bridge.disconnect();
+          bridgeBtn.textContent = 'Bridge: Offline';
+          bridgeBtn.classList.remove('primary');
+        } else {
+          bridge.connect(P.BridgeSyncClient.isHttpServed() ? location.origin : 'http://127.0.0.1:8765');
+        }
+      });
+
+      const bleClient = new P.WebBleGlassesClient({
+        onConnect: (about, name) => {
+          bleBtn.textContent = 'BLE: ' + name;
+          bleBtn.classList.add('primary');
+          if (about && Array.isArray(about.kinds) && about.kinds.indexOf(5) === -1) {
+            setFirmwareTarget('0.4.0');
+          }
+        },
+        onDisconnect: () => {
+          bleBtn.textContent = 'Web BLE';
+          bleBtn.classList.remove('primary');
+        },
+        onSensors: (report) => {
+          glasses.yawDeg = report.yaw;
+          glasses.pitchDeg = report.pitch;
+          glasses.rollDeg = report.roll;
+          yawSlider.value = Math.round(Math.max(-90, Math.min(90, report.yaw)));
+          pitchSlider.value = Math.round(Math.max(-20, Math.min(35, report.pitch)));
+          syncSensorReadouts();
+        },
+      });
+
+      if (!P.WebBleGlassesClient.isSupported()) {
+        bleBtn.title = 'Web Bluetooth requires Chrome/Edge over HTTPS or localhost';
+      }
+
+      bleBtn.addEventListener('click', async () => {
+        if (bleClient.connected) {
+          bleClient.disconnect();
+          return;
+        }
+        try {
+          await bleClient.connect();
+        } catch (err) {
+          if (err && err.name !== 'NotFoundError') {
+            alert('Web Bluetooth: ' + err.message);
+          }
+        }
+      });
+
+      // =========================================================================
+      // Protocol Dispatch, Rule 4 Downgrade, & Frame Inspector
+      // =========================================================================
+      function dispatchFrames(rawFrames, meta) {
+        const opts = meta || {};
+        const frames = Array.isArray(rawFrames) ? rawFrames : [rawFrames];
+        if (!frames.length) return;
+
+        const now = Date.now();
+        const isPartialBridgeChunk = Boolean(opts.fromBridge && frames.length === 1 && (frames[0][3] & 0x01));
+        const result = isPartialBridgeChunk
+          ? { frames, action: 'passthrough', reason: 'Incoming bridge multi-frame chunk (more=1)' }
+          : P.downgradeForV04(frames, glasses.supportedKinds, opts.mtu || 247);
+        const wireFrames = result.frames;
+
+        // Feed frames into virtual glasses state
+        for (let i = 0; i < wireFrames.length; i++) {
+          glasses.feedFrame(wireFrames[i], now);
+        }
+
+        // Update speaker bubble text if LIVE/FINAL targets one of our 3 room speakers
+        const logicalOrig = P.reassembleFrames(frames);
+        if (logicalOrig && (logicalOrig.kind === P.KIND.LIVE || logicalOrig.kind === P.KIND.FINAL)) {
+          const sp = speakers.find((s) => s.id === logicalOrig.arg1);
+          if (sp && logicalOrig.text) {
+            sp.text = logicalOrig.text;
+            activeSpeakerId = sp.id;
+          }
+        }
+
+        // Forward to optional bridge / Web BLE if locally generated
+        if (!opts.fromBridge && wireFrames.length > 0) {
+          if (bridge.connected) bridge.postFrames(wireFrames);
+          if (bleClient.connected) bleClient.sendFrames(wireFrames).catch(() => {});
+        }
+
+        // Log in Hex BLE Frame Inspector
+        recordInspectorEntry(frames, wireFrames, result, opts.source || 'sim');
+        renderAll(now);
+      }
+
+      function recordInspectorEntry(origFrames, wireFrames, ruleResult, source) {
+        const inspectedFrames = wireFrames.length > 0 ? wireFrames : origFrames;
+        const first = inspectedFrames[0];
+        const decoded = P.reassembleFrames(inspectedFrames);
+        const totalBytes = inspectedFrames.reduce((acc, f) => acc + f.length, 0);
+
+        const entry = {
+          ts: new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+          source,
+          action: ruleResult.action,
+          reason: ruleResult.reason,
+          chunks: inspectedFrames.length,
+          totalBytes,
+          frames: inspectedFrames,
+          decoded,
+          firstHex: P.bytesToHex(first),
+        };
+
+        wireHistory.unshift(entry);
+        if (wireHistory.length > 24) wireHistory.pop();
+        renderInspector(entry);
+      }
+
+      function renderInspector(entry) {
+        const inspChunkPill = document.getElementById('inspChunkPill');
+        const inspBytesPill = document.getElementById('inspBytesPill');
+        const inspRulePill = document.getElementById('inspRulePill');
+        const inspDecodedLine = document.getElementById('inspDecodedLine');
+        const inspHexBytes = document.getElementById('inspHexBytes');
+        const wireLogEl = document.getElementById('wireLog');
+
+        inspChunkPill.textContent = entry.chunks + (entry.chunks === 1 ? ' chunk' : ' chunks');
+        inspBytesPill.textContent = entry.totalBytes + ' B';
+
+        inspRulePill.className = 'pill ' + (
+          entry.action === 'passthrough' ? 'green' :
+          entry.action === 'downgraded' ? 'amber' : 'red'
+        );
+        inspRulePill.textContent =
+          entry.action === 'passthrough' ? ('v' + glasses.firmwareVersion + ' passthrough') :
+          entry.action === 'downgraded' ? 'v0.4.0 downgraded (Rule 4)' : 'v0.4.0 skipped (Rule 4)';
+
+        const d = entry.decoded;
+        let summary = d.kindName + ' (' + d.kind + ')';
+        if (d.kind === P.KIND.ALERT) {
+          summary += ' code=' + d.decoded.alertCodeName + ' sev=' + d.decoded.severityName + (d.decoded.clearAlert ? ' CLEAR' : '');
+        } else if (d.kind === P.KIND.CARD) {
+          summary += ' slot=' + d.decoded.slot + ' ttl=' + d.decoded.ttlLabel +
+            (d.decoded.glanceOnly ? ' GLANCE' : '') + (d.decoded.clearSlot ? ' CLEAR' : '');
+        } else if (d.kind === P.KIND.RADAR) {
+          summary += ' active=' + d.decoded.activeSpeaker + ' pips=' + d.decoded.pips.length +
+            (d.decoded.turnLabel ? (' T:' + d.decoded.turnLabel) : '');
+        } else {
+          summary += ' spk=' + d.arg1;
+        }
+        summary += ' brg=' + (d.bearingDeg === null ? '0x80' : (d.bearingDeg + ' deg'));
+        summary += ' | ' + entry.reason;
+        inspDecodedLine.textContent = summary;
+
+        // Render color-coded bytes for every chunk
+        inspHexBytes.innerHTML = '';
+        entry.frames.forEach((frame, chunkIdx) => {
+          if (entry.frames.length > 1) {
+            const tag = document.createElement('span');
+            tag.className = 'pill';
+            tag.textContent = '#' + (chunkIdx + 1) + '/' + entry.frames.length + (frame[3] & 1 ? ' MORE' : ' END');
+            inspHexBytes.appendChild(tag);
+          }
+          for (let i = 0; i < frame.length; i++) {
+            const span = document.createElement('span');
+            span.className = 'hb' + (i === 0 ? ' k' : i === 1 ? ' a' : i === 2 ? ' b' : i === 3 ? ' f' : '');
+            span.textContent = frame[i].toString(16).toUpperCase().padStart(2, '0');
+            if (i === 0) span.title = 'Byte 0: Kind = ' + frame[0];
+            else if (i === 1) span.title = 'Byte 1: Arg1 = ' + frame[1];
+            else if (i === 2) span.title = 'Byte 2: Bearing = ' + (P.decodeBearing(frame[2]) === null ? '0x80 (unknown)' : (P.decodeBearing(frame[2]) + ' deg'));
+            else if (i === 3) span.title = 'Byte 3: Flags = 0x' + frame[3].toString(16).toUpperCase().padStart(2, '0');
+            else span.title = 'Payload UTF-8 byte';
+            inspHexBytes.appendChild(span);
+          }
+        });
+
+        // Render clickable wire log
+        wireLogEl.innerHTML = '';
+        wireHistory.forEach((item) => {
+          const row = document.createElement('div');
+          row.className = 'log-item ' + item.action;
+          const previewText = (item.decoded.text || '').replace(/\n/g, ' / ').slice(0, 56);
+          row.innerHTML =
+            '<span class="log-time">' + item.ts + '</span>' +
+            '<span class="log-kind">' + item.decoded.kindName + '</span>' +
+            '<span class="log-text">' + escapeHtml(previewText || '(no payload)') + '</span>' +
+            '<span class="log-hex">' + item.chunks + 'f ' + item.totalBytes + 'B' +
+            (item.action !== 'passthrough' ? (' [' + item.action.toUpperCase() + ']') : '') + '</span>';
+          row.addEventListener('click', () => renderInspector(item));
+          wireLogEl.appendChild(row);
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // =========================================================================
+      // Room Geometry & 12/16-Byte SENSORS Frame Synthesis
+      // =========================================================================
+      function speakerRoomInfo(sp) {
+        // Coordinates: x right (+), y forward (-) relative to wearer at (0,0)
+        const roomAngle = Math.atan2(sp.x, -sp.y) * (180 / Math.PI);
+        const relBearing = wrapDeg(roomAngle - glasses.yawDeg);
+        const distM = Math.max(0.6, Math.hypot(sp.x, sp.y) * 2.4);
+        return {
+          roomAngle,
+          relBearing,
+          distM,
+          distCm: Math.round(distM * 100),
+        };
+      }
+
+      function wrapDeg(d) {
+        return ((d + 180) % 360 + 360) % 360 - 180;
+      }
+
+      function buildCurrentRadarPips() {
+        return speakers.map((sp) => {
+          const info = speakerRoomInfo(sp);
+          return {
+            id: sp.id,
+            bearingDeg: Math.round(info.relBearing),
+            label: sp.name,
+            active: sp.id === activeSpeakerId,
+          };
+        });
+      }
+
+      function updateSensorsFrame(now) {
+        const sp = speakers.find((s) => s.id === activeSpeakerId) || speakers[0];
+        const info = speakerRoomInfo(sp);
+        const voiceBrg = (stripPingAngle !== null && now < stripPingUntil) ? stripPingAngle : info.relBearing;
+        glasses.voiceBearing = voiceBrg;
+        glasses.voiceAt = now;
+
+        latestSensorsBytes = P.encodeSensors({
+          yaw: glasses.yawDeg,
+          pitch: glasses.pitchDeg,
+          roll: glasses.rollDeg,
+          voiceBearing: voiceBrg,
+          voiceElevation: -glasses.pitchDeg * 0.25,
+          voiceDistanceCm: info.distCm,
+          includeExt: includeExtSensors,
+          ambientDb: glasses.ambientDb,
+          statusBits: (glasses.glanceActive ? 0x01 : 0) | (glasses.alert.active ? 0x02 : 0),
+          auxRssi: -62,
+          reserved: 0,
+        });
+
+        sensorsLenLabel.textContent = latestSensorsBytes.length + ' B';
+        sensorsHexOut.textContent = P.bytesToHex(latestSensorsBytes);
+        activeSpeakerNote.textContent =
+          'Active: ' + sp.name + ' (' + Math.round(info.relBearing) + ' deg, ' + info.distM.toFixed(1) + 'm)';
+      }
+
+      // =========================================================================
+      // Viewport 1 Renderer: Pixel-Exact 128x64 SSD1306 Monochrome OLED
+      // =========================================================================
+      const oledBuf = new Uint8Array(128 * 64);
+
+      function oledClear() {
+        oledBuf.fill(0);
+      }
+
+      function oledSetPx(x, y, on) {
+        if (x < 0 || x >= 128 || y < 0 || y >= 64) return;
+        oledBuf[y * 128 + x] = on ? 1 : 0;
+      }
+
+      function oledFillRect(x, y, w, h, on) {
+        for (let dy = 0; dy < h; dy++) {
+          for (let dx = 0; dx < w; dx++) {
+            oledSetPx(x + dx, y + dy, on);
+          }
+        }
+      }
+
+      function oledDrawHLine(x, y, w, on) {
+        for (let dx = 0; dx < w; dx++) oledSetPx(x + dx, y, on);
+      }
+
+      function oledDrawChar(x, y, ch, on) {
+        const glyph = FONT_5X7[ch] || FONT_5X7['?'];
+        for (let col = 0; col < 5; col++) {
+          const bits = glyph[col];
+          for (let row = 0; row < 7; row++) {
+            if (bits & (1 << row)) {
+              oledSetPx(x + col, y + row, on);
+            }
+          }
+        }
+      }
+
+      function oledDrawText(x, y, str, on, maxChars) {
+        const s = String(str || '');
+        const limit = maxChars !== undefined ? Math.min(s.length, maxChars) : s.length;
+        for (let i = 0; i < limit; i++) {
+          oledDrawChar(x + i * 6, y, s[i], on);
+        }
+      }
+
+      function wrapLines(text, cols, maxRows) {
+        const clean = String(text || '').replace(/\r/g, '');
+        if (!clean) return [];
+        const rawLines = clean.split('\n');
+        const out = [];
+        for (let r = 0; r < rawLines.length; r++) {
+          const words = rawLines[r].split(/\s+/).filter(Boolean);
+          if (!words.length) {
+            out.push('');
+            continue;
+          }
+          let line = '';
+          for (let w = 0; w < words.length; w++) {
+            const word = words[w];
+            if (!line) {
+              line = word.length > cols ? word.slice(0, cols) : word;
+            } else if (line.length + 1 + word.length <= cols) {
+              line += ' ' + word;
+            } else {
+              out.push(line);
+              line = word.length > cols ? word.slice(0, cols) : word;
+            }
+          }
+          if (line) out.push(line);
+        }
+        if (out.length > maxRows) {
+          return out.slice(out.length - maxRows);
+        }
+        return out;
+      }
+
+      function renderOledBuffer(now) {
+        oledClear();
+        const view = glasses.activeView(now);
+
+        if (view === 'ALERT') {
+          const a = glasses.alert;
+          const sevName = P.SEVERITY_NAMES[a.severity] || 'ALERT';
+          const dirChar = a.bearingKnown ? P.shortArrowForDegrees(a.bearing) : '*';
+          const dirTxt = a.bearingKnown ? (dirChar + ' ' + Math.round(a.bearing) + 'd') : 'OMNI';
+
+          // Inverted top severity bar (12px tall)
+          oledFillRect(0, 0, 128, 12, 1);
+          oledDrawText(2, 2, '! ' + sevName, 0, 12);
+          oledDrawText(128 - dirTxt.length * 6 - 2, 2, dirTxt, 0, 8);
+
+          // Alert body lines
+          const lines = wrapLines(a.text, 21, 2);
+          for (let i = 0; i < lines.length; i++) {
+            oledDrawText(1, 17 + i * 11, lines[i], 1, 21);
+          }
+
+          // TTL progress bar at y=42
+          const total = a.severity >= 2 ? 8000 : 4000;
+          const rem = Math.max(0, a.expiresAtMs - now);
+          const barW = Math.round((rem / total) * 124);
+          oledDrawHLine(2, 43, 124, 0);
+          for (let px = 2; px < 126; px += 2) oledSetPx(px, 43, 1);
+          oledFillRect(2, 42, barW, 2, 1);
+
+          // Preserve lastFinal on bottom line when non-critical
+          if (a.severity < 3 && (glasses.lastFinal || glasses.liveText)) {
+            const keep = glasses.lastFinal || glasses.liveText;
+            const trimmed = keep.length > 21 ? ('..' + keep.slice(-19)) : keep;
+            oledDrawHLine(0, 50, 128, 1);
+            oledDrawText(1, 54, trimmed, 1, 21);
+          } else {
+            oledDrawText(1, 54, 'CRITICAL OVERLAY', 1, 21);
+          }
+        } else if (view === 'GLANCE_CARD' || view === 'ACTIVE_CARD') {
+          const card = view === 'GLANCE_CARD' ? glasses.getActiveCard(true) : glasses.getActiveCard(false);
+          if (card) {
+            // Inverted 12px title bar
+            oledFillRect(0, 0, 128, 12, 1);
+            const prefix = card.glanceOnly ? '^ ' : '';
+            const titleText = (prefix + (card.title || ('SLOT ' + card.slot))).slice(0, 17);
+            oledDrawText(2, 2, titleText, 0, 17);
+            const slotBadge = 'S' + card.slot;
+            oledDrawText(128 - slotBadge.length * 6 - 2, 2, slotBadge, 0, 3);
+
+            // Up to 3 crisp body lines (y=17, 31, 45) + optional TTL bar
+            for (let i = 0; i < Math.min(3, card.lines.length); i++) {
+              oledDrawText(1, 17 + i * 14, card.lines[i], 1, 21);
+            }
+
+            if (card.expiresAtMs > 0) {
+              const ttlTotal = P.CARD_TTL_MS[card.ttlCode] || 15000;
+              const rem = Math.max(0, card.expiresAtMs - now);
+              const bw = Math.round((rem / ttlTotal) * 128);
+              oledFillRect(0, 62, bw, 2, 1);
+            }
+          }
+        } else if (view === 'CAPTIONS') {
+          let yStart = 0;
+          // 10px top horizon radar strip when RADAR is active
+          if (glasses.radar.active) {
+            const r = glasses.radar;
+            const hasTurn = Boolean(r.turnLabel);
+            const barWidth = hasTurn ? 72 : 124;
+            const barCenter = Math.floor(barWidth / 2) + 2;
+
+            // Horizon line & center notch
+            oledDrawHLine(2, 5, barWidth, 1);
+            oledSetPx(barCenter, 3, 1);
+            oledSetPx(barCenter, 4, 1);
+            oledSetPx(barCenter, 6, 1);
+            oledSetPx(barCenter, 7, 1);
+
+            // Plot speaker pips across [-90..+90]
+            for (let i = 0; i < r.pips.length; i++) {
+              const pip = r.pips[i];
+              const clamped = Math.max(-90, Math.min(90, pip.bearingDeg));
+              const px = Math.round(2 + ((clamped + 90) / 180) * (barWidth - 4));
+              const isAct = pip.active || (r.activeSpeaker > 0 && pip.id === r.activeSpeaker);
+              if (isAct) {
+                oledFillRect(px - 2, 2, 5, 7, 1);
+              } else {
+                oledFillRect(px - 1, 3, 3, 5, 1);
+              }
+            }
+
+            // Compact turn pill on right half of 10px top bar
+            if (hasTurn) {
+              const pillStr = r.turnLabel.slice(0, 8);
+              const pw = pillStr.length * 6 + 3;
+              const px = 128 - pw;
+              const invert = r.yourTurn || (r.warn5s && Math.floor(now / 350) % 2 === 0);
+              if (invert) {
+                oledFillRect(px, 0, pw, 10, 1);
+                oledDrawText(px + 2, 1, pillStr, 0, 8);
+              } else {
+                oledDrawText(px + 2, 1, pillStr, 1, 8);
+              }
+            }
+            oledDrawHLine(0, 10, 128, 1);
+            yStart = 12;
+          }
+
+          // Speaker + bearing header row
+          let textY = yStart;
+          if (glasses.speaker > 0) {
+            const spObj = speakers.find((s) => s.id === glasses.speaker);
+            const spLabel = spObj ? (glasses.speaker + ' ' + spObj.name) : String(glasses.speaker);
+            const arrow = glasses.captionBearingKnown
+              ? (' ' + P.arrowForDegrees(glasses.captionBearing) + ' ' + Math.round(glasses.captionBearing) + 'd')
+              : '';
+            oledDrawText(1, yStart + 1, spLabel + arrow, 1, 21);
+            textY = yStart + 12;
+          } else if (yStart === 0) {
+            textY = 2;
+          } else {
+            textY = yStart + 2;
+          }
+
+          const availRows = Math.max(2, Math.floor((64 - textY) / 11));
+          const displayStr = glasses.liveText || glasses.lastFinal;
+          const lines = wrapLines(displayStr, 21, availRows);
+          for (let i = 0; i < lines.length; i++) {
+            oledDrawText(1, textY + i * 11, lines[i], 1, 21);
+          }
+        } else {
+          // HUD_VIEW_STATUS matching firmware drawStatus()
+          oledDrawText(0, 2,  'HearAura Glasses ' + glasses.firmwareVersion, 1, 21);
+          oledDrawText(0, 14, glasses.connected ? 'phone: connected' : 'phone: waiting', 1, 21);
+          oledDrawText(0, 26, 'motion: yes  eye: yes', 1, 21);
+          oledDrawText(0, 38, 'ears: 4 (row)', 1, 21);
+          if (glasses.voiceBearing !== null && (now - glasses.voiceAt < 1500)) {
+            oledDrawText(0, 51, 'voice: ' + P.arrowForDegrees(glasses.voiceBearing) + ' ' + Math.round(glasses.voiceBearing) + 'd', 1, 21);
+          } else {
+            oledDrawText(0, 51, 'voice: (listening)', 1, 21);
+          }
+        }
+
+        // Blit 128x64 monochrome pixel buffer to OLED canvas
+        const img = oledCtx.createImageData(128, 64);
+        const r = parseInt(oledFgColor.slice(1, 3), 16);
+        const g = parseInt(oledFgColor.slice(3, 5), 16);
+        const b = parseInt(oledFgColor.slice(5, 7), 16);
+        for (let i = 0; i < oledBuf.length; i++) {
+          const p = i * 4;
+          if (oledBuf[i]) {
+            img.data[p] = r;
+            img.data[p + 1] = g;
+            img.data[p + 2] = b;
+            img.data[p + 3] = 255;
+          } else {
+            img.data[p] = 4;
+            img.data[p + 1] = 7;
+            img.data[p + 2] = 11;
+            img.data[p + 3] = 255;
+          }
+        }
+        oledCtx.putImageData(img, 0, 0);
+
+        // Update OLED metadata strip
+        document.getElementById('oledViewLabel').textContent = view;
+        document.getElementById('oledGlanceLabel').textContent = glasses.glanceActive ? 'ACTIVE (>+18d)' : 'OFF';
+        let ttlStr = '-';
+        if (view === 'ALERT' && glasses.alert.expiresAtMs > now) {
+          ttlStr = ((glasses.alert.expiresAtMs - now) / 1000).toFixed(1) + 's';
+        } else if (view === 'ACTIVE_CARD' || view === 'GLANCE_CARD') {
+          const c = view === 'GLANCE_CARD' ? glasses.getActiveCard(true) : glasses.getActiveCard(false);
+          if (c) ttlStr = c.expiresAtMs > 0 ? ((Math.max(0, c.expiresAtMs - now)) / 1000).toFixed(1) + 's' : 'sticky';
+        }
+        document.getElementById('oledTtlLabel').textContent = ttlStr;
+      }
+
+      // =========================================================================
+      // Viewport 2 Renderer: 1080p Optical See-Through Display Glasses (45 deg FOV)
+      // =========================================================================
+      function renderXrGlasses(now) {
+        const halfFov = 22.5;
+        xrStage.classList.toggle('waveguide', xrWaveguideMode);
+
+        // Horizon parallax shifts smoothly with head pitch
+        const horizonPct = Math.max(24, Math.min(78, 52 + glasses.pitchDeg * 0.9));
+        xrHorizon.style.top = horizonPct + '%';
+        xrCenterYaw.textContent = 'YAW ' + Math.round(glasses.yawDeg) + ' deg | PITCH ' + Math.round(glasses.pitchDeg) + ' deg';
+
+        // Head-Up Glance Strip OR Active Card strip
+        const glanceCard = glasses.getActiveCard(true);
+        const activeCard = glasses.getActiveCard(false);
+        let stripCard = null;
+        if (glasses.glanceActive && glanceCard) stripCard = glanceCard;
+        else if (activeCard) stripCard = activeCard;
+        else if (!glasses.hasActiveCaptions(now) && glanceCard) stripCard = glanceCard;
+
+        if (stripCard) {
+          xrGlanceStrip.classList.add('visible');
+          xrGlanceTitle.textContent = (stripCard.glanceOnly ? '^ GLANCE: ' : 'CARD: ') + (stripCard.title || 'INFO');
+          xrGlanceMeta.textContent = 'SLOT ' + stripCard.slot;
+          xrGlanceLines.innerHTML = stripCard.lines.map((l) => '<div>' + escapeHtml(l) + '</div>').join('');
+        } else {
+          xrGlanceStrip.classList.remove('visible');
+        }
+
+        // Alert Pill
+        if (glasses.alert.active) {
+          const a = glasses.alert;
+          xrAlertPill.className = 'xr-alert-pill visible sev-' + a.severity;
+          const rem = Math.max(0, (a.expiresAtMs - now) / 1000).toFixed(1);
+          xrAlertArrow.textContent = a.bearingKnown ? (P.shortArrowForDegrees(a.bearing) + ' ' + Math.round(a.bearing) + 'd') : '* OMNI';
+          xrAlertText.textContent = a.text + ' (' + rem + 's)';
+        } else {
+          xrAlertPill.className = 'xr-alert-pill';
+        }
+
+        // Take-Turns Banner
+        if (glasses.radar.active && (glasses.radar.turnLabel || glasses.radar.takeTurns)) {
+          xrTurnBanner.className = 'xr-turn-banner visible' +
+            (glasses.radar.yourTurn ? ' your-turn' : '') +
+            (glasses.radar.warn5s ? ' warn' : '');
+          xrTurnBanner.textContent = 'TAKE TURNS: ' + (glasses.radar.turnLabel || (glasses.radar.yourTurn ? 'YOUR TURN' : 'ACTIVE'));
+        } else {
+          xrTurnBanner.className = 'xr-turn-banner';
+        }
+
+        // Floating World-Anchored Speaker Cards across 45 deg FOV
+        xrWorldLayer.innerHTML = '';
+        let leftOff = null;
+        let rightOff = null;
+
+        speakers.forEach((sp) => {
+          const info = speakerRoomInfo(sp);
+          const isSpeaking = sp.id === activeSpeakerId;
+          if (Math.abs(info.relBearing) > halfFov) {
+            if (isSpeaking) {
+              if (info.relBearing < 0) leftOff = { label: Math.round(info.relBearing) + 'd ' + sp.name };
+              else rightOff = { label: '+' + Math.round(info.relBearing) + 'd ' + sp.name };
+            }
+            return;
+          }
+
+          const xPct = 50 + (info.relBearing / halfFov) * 44;
+          const yPct = Math.max(24, Math.min(78, horizonPct + (isSpeaking ? -4 : 6)));
+          const el = document.createElement('div');
+          el.className = 'xr-speaker-card' + (isSpeaking ? ' speaking' : '');
+          el.style.left = xPct + '%';
+          el.style.top = yPct + '%';
+          el.style.borderColor = isSpeaking ? sp.color : 'rgba(148, 178, 212, 0.32)';
+          el.style.opacity = isSpeaking ? '1' : '0.72';
+
+          let bubbleText = sp.text;
+          if (isSpeaking && glasses.hasActiveCaptions(now) && glasses.speaker === sp.id) {
+            bubbleText = glasses.liveText || glasses.lastFinal || sp.text;
+          }
+
+          el.innerHTML =
+            '<div class="xr-sp-head" style="color:' + sp.color + '">' +
+              '<span>' + escapeHtml(sp.name) + (isSpeaking ? ' *' : '') + '</span>' +
+              '<span>' + Math.round(info.relBearing) + 'd | ' + info.distM.toFixed(1) + 'm</span>' +
+            '</div>' +
+            '<div class="xr-sp-text">' + escapeHtml(bubbleText.slice(0, 74)) + '</div>';
+          xrWorldLayer.appendChild(el);
+        });
+
+        // Directional alert off-FOV edge chevron override
+        if (glasses.alert.active && glasses.alert.bearingKnown && Math.abs(glasses.alert.bearing) > halfFov) {
+          if (glasses.alert.bearing < 0) {
+            leftOff = { label: '! ' + Math.round(glasses.alert.bearing) + 'd' };
+          } else {
+            rightOff = { label: '! +' + Math.round(glasses.alert.bearing) + 'd' };
+          }
+        }
+
+        if (leftOff) {
+          xrChevLeft.classList.add('visible');
+          xrChevLeftLabel.textContent = leftOff.label;
+        } else {
+          xrChevLeft.classList.remove('visible');
+        }
+        if (rightOff) {
+          xrChevRight.classList.add('visible');
+          xrChevRightLabel.textContent = rightOff.label;
+        } else {
+          xrChevRight.classList.remove('visible');
+        }
+      }
+
+      // =========================================================================
+      // Viewport 3 Renderer: Table-Top 4-Mic Strip (XVF3800 180 deg DOA + OLED)
+      // =========================================================================
+      function renderTableStrip(now) {
+        const w = stripCanvas.width;
+        const h = stripCanvas.height;
+        const ctx = stripCtx;
+        ctx.clearRect(0, 0, w, h);
+
+        const cx = w / 2;
+        const cy = 166;
+        const rad = 142;
+
+        // Semicircle radar rings
+        ctx.save();
+        for (let r = 1; r <= 3; r++) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, (rad * r) / 3, Math.PI, 0, false);
+          ctx.strokeStyle = r === 3 ? 'rgba(56, 189, 248, 0.35)' : 'rgba(148, 178, 212, 0.16)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+
+        // Radial degree spokes (-90, -60, -30, 0, +30, +60, +90)
+        const degs = [-90, -60, -30, 0, 30, 60, 90];
+        ctx.font = '10px ui-monospace, Menlo, monospace';
+        ctx.fillStyle = '#7c93ad';
+        ctx.textAlign = 'center';
+        degs.forEach((d) => {
+          const theta = -Math.PI / 2 + (d * Math.PI) / 180;
+          const x2 = cx + Math.cos(theta) * rad;
+          const y2 = cy + Math.sin(theta) * rad;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(x2, y2);
+          ctx.strokeStyle = d === 0 ? 'rgba(92, 255, 157, 0.28)' : 'rgba(148, 178, 212, 0.12)';
+          ctx.stroke();
+
+          const lx = cx + Math.cos(theta) * (rad + 14);
+          const ly = cy + Math.sin(theta) * (rad + 14) + 3;
+          ctx.fillText((d > 0 ? '+' : '') + d + 'd', lx, ly);
+        });
+
+        // Live XVF3800 Acoustic DOA Beam Cone (folds rear to front like firmware readStrip())
+        let doaDeg = glasses.voiceBearing;
+        if (doaDeg !== null) {
+          let folded = Math.max(-90, Math.min(90, doaDeg));
+          if (Math.abs(doaDeg) > 90) {
+            folded = doaDeg > 0 ? (180 - doaDeg) : (-180 - doaDeg);
+          }
+          const beamAngle = -Math.PI / 2 + (folded * Math.PI) / 180;
+          const grad = ctx.createRadialGradient(cx, cy, 6, cx, cy, rad);
+          grad.addColorStop(0, 'rgba(92, 255, 157, 0.48)');
+          grad.addColorStop(1, 'rgba(92, 255, 157, 0.03)');
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, rad, beamAngle - 0.16, beamAngle + 0.16, false);
+          ctx.closePath();
+          ctx.fillStyle = grad;
+          ctx.fill();
+
+          // Center DOA vector line
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(beamAngle) * rad, cy + Math.sin(beamAngle) * rad);
+          ctx.strokeStyle = '#5cff9d';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          document.getElementById('stripDoaPill').textContent = 'DOA: ' + Math.round(folded) + ' deg';
+        } else {
+          document.getElementById('stripDoaPill').textContent = 'DOA: listening';
+        }
+
+        // Plot speaker markers on the 180 deg semicircle
+        speakers.forEach((sp) => {
+          const info = speakerRoomInfo(sp);
+          let folded = Math.max(-90, Math.min(90, info.relBearing));
+          const theta = -Math.PI / 2 + (folded * Math.PI) / 180;
+          const distFrac = Math.max(0.28, Math.min(0.92, info.distM / 3.2));
+          const px = cx + Math.cos(theta) * rad * distFrac;
+          const py = cy + Math.sin(theta) * rad * distFrac;
+          const isAct = sp.id === activeSpeakerId;
+
+          ctx.beginPath();
+          ctx.arc(px, py, isAct ? 7 : 5, 0, Math.PI * 2);
+          ctx.fillStyle = sp.color;
+          ctx.fill();
+          if (isAct) {
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#e6eef8';
+          ctx.font = 'bold 10px ui-monospace, Menlo, monospace';
+          ctx.fillText(sp.name, px, py - 10);
+        });
+
+        // Hardware Strip Enclosure (reSpeaker Flex 4-Mic Bar)
+        const barX = 48;
+        const barY = 172;
+        const barW = w - 96;
+        const barH = 78;
+        ctx.fillStyle = '#111823';
+        ctx.strokeStyle = '#2d415a';
+        ctx.lineWidth = 1.5;
+        roundRect(ctx, barX, barY, barW, barH, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        // 4 Linear Microphone Elements (left 2 + right 2 around center OLED)
+        const micXs = [barX + 26, barX + 58, barX + barW - 58, barX + barW - 26];
+        const level = Math.min(1, Math.max(0.15, (glasses.ambientDb - 35) / 65));
+        micXs.forEach((mx, idx) => {
+          ctx.beginPath();
+          ctx.arc(mx, barY + 26, 7, 0, Math.PI * 2);
+          ctx.fillStyle = '#070b10';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(92, 255, 157, ' + (0.35 + level * 0.65).toFixed(2) + ')';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(mx, barY + 26, 2.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#5cff9d';
+          ctx.fill();
+
+          ctx.fillStyle = '#6e849e';
+          ctx.font = '9px ui-monospace, Menlo, monospace';
+          ctx.fillText('M' + (idx + 1), mx, barY + 46);
+        });
+
+        // Embedded 128x64 OLED preview mounted in center of table strip
+        const oledDrawW = 128;
+        const oledDrawH = 64;
+        const ox = Math.round(cx - oledDrawW / 2);
+        const oy = barY + 7;
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(ox - 2, oy - 2, oledDrawW + 4, oledDrawH + 4);
+        ctx.strokeStyle = '#334a66';
+        ctx.strokeRect(ox - 2, oy - 2, oledDrawW + 4, oledDrawH + 4);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(oledCanvas, ox, oy, oledDrawW, oledDrawH);
+
+        // Ambient dB bar on far left/right edge
+        const dbBarH = Math.round(level * 48);
+        ctx.fillStyle = glasses.ambientDb > 82 ? '#f87171' : (glasses.ambientDb > 70 ? '#f59e0b' : '#5cff9d');
+        ctx.fillRect(barX + 8, barY + 62 - dbBarH, 5, dbBarH);
+        ctx.fillRect(barX + barW - 13, barY + 62 - dbBarH, 5, dbBarH);
+        ctx.restore();
+
+        document.getElementById('stripDbLabel').textContent = 'Ambient: ' + glasses.ambientDb + ' dB';
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      // Click on Table Strip semicircle to ping DOA directly
+      stripCanvas.addEventListener('pointerdown', (ev) => {
+        const rect = stripCanvas.getBoundingClientRect();
+        const x = (ev.clientX - rect.left) * (stripCanvas.width / rect.width);
+        const y = (ev.clientY - rect.top) * (stripCanvas.height / rect.height);
+        const cx = stripCanvas.width / 2;
+        const cy = 166;
+        if (y <= cy + 6) {
+          const ang = Math.atan2(x - cx, cy - y) * (180 / Math.PI);
+          stripPingAngle = Math.max(-90, Math.min(90, ang));
+          stripPingUntil = Date.now() + 2500;
+          updateSensorsFrame(Date.now());
+          renderAll(Date.now());
+        }
+      });
+
+      // =========================================================================
+      // Interactive Draggable 3-Speaker Room Pad
+      // =========================================================================
+      let draggingSpeaker = null;
+
+      function renderRoomPad() {
+        const w = roomCanvas.width;
+        const h = roomCanvas.height;
+        const cx = w / 2;
+        const cy = h / 2 + 24;
+        const scale = w * 0.42;
+        const ctx = roomCtx;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Distance rings
+        [0.4, 0.75, 1.05].forEach((r) => {
+          ctx.beginPath();
+          ctx.arc(cx, cy, scale * r, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(148, 178, 212, 0.14)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        });
+
+        // Crosshair
+        ctx.beginPath();
+        ctx.moveTo(cx, 10);
+        ctx.lineTo(cx, h - 10);
+        ctx.moveTo(10, cy);
+        ctx.lineTo(w - 10, cy);
+        ctx.strokeStyle = 'rgba(148, 178, 212, 0.12)';
+        ctx.stroke();
+
+        // Wearer 45 deg FOV cone rotated by Head Yaw
+        const yawRad = (glasses.yawDeg * Math.PI) / 180;
+        const centerAngle = -Math.PI / 2 + yawRad;
+        const halfFovRad = (22.5 * Math.PI) / 180;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, scale * 1.05, centerAngle - halfFovRad, centerAngle + halfFovRad, false);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Wearer center node
+        ctx.beginPath();
+        ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+        ctx.fillStyle = '#182638';
+        ctx.fill();
+        ctx.strokeStyle = '#5cff9d';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Head nose tick
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(centerAngle) * 18, cy + Math.sin(centerAngle) * 18);
+        ctx.strokeStyle = '#5cff9d';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Speaker nodes
+        speakers.forEach((sp) => {
+          const sx = cx + sp.x * scale;
+          const sy = cy + sp.y * scale;
+          const info = speakerRoomInfo(sp);
+          const isAct = sp.id === activeSpeakerId;
+
+          if (isAct) {
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(sx, sy);
+            ctx.strokeStyle = sp.color;
+            ctx.setLineDash([4, 4]);
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          ctx.beginPath();
+          ctx.arc(sx, sy, isAct ? 14 : 11, 0, Math.PI * 2);
+          ctx.fillStyle = sp.color;
+          ctx.fill();
+          ctx.strokeStyle = isAct ? '#ffffff' : '#090d13';
+          ctx.lineWidth = isAct ? 2.5 : 1.5;
+          ctx.stroke();
+
+          ctx.fillStyle = '#070b10';
+          ctx.font = 'bold 11px ui-monospace, Menlo, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(String(sp.id), sx, sy + 4);
+
+          ctx.fillStyle = '#e6eef8';
+          ctx.font = '11px ui-monospace, Menlo, monospace';
+          ctx.fillText(sp.name + ' (' + Math.round(info.relBearing) + 'd)', sx, sy - 18);
+        });
+      }
+
+      function canvasCoordsToRoom(ev) {
+        const rect = roomCanvas.getBoundingClientRect();
+        const x = (ev.clientX - rect.left) * (roomCanvas.width / rect.width);
+        const y = (ev.clientY - rect.top) * (roomCanvas.height / rect.height);
+        const cx = roomCanvas.width / 2;
+        const cy = roomCanvas.height / 2 + 24;
+        const scale = roomCanvas.width * 0.42;
+        return { rx: (x - cx) / scale, ry: (y - cy) / scale };
+      }
+
+      roomCanvas.addEventListener('pointerdown', (ev) => {
+        const pos = canvasCoordsToRoom(ev);
+        let closest = null;
+        let bestDist = 0.24;
+        speakers.forEach((sp) => {
+          const d = Math.hypot(sp.x - pos.rx, sp.y - pos.ry);
+          if (d < bestDist) {
+            bestDist = d;
+            closest = sp;
+          }
+        });
+        if (closest) {
+          draggingSpeaker = closest;
+          activeSpeakerId = closest.id;
+          roomCanvas.setPointerCapture(ev.pointerId);
+          updateSensorsFrame(Date.now());
+          pushLiveRadarIfActive();
+          renderAll(Date.now());
+        }
+      });
+
+      roomCanvas.addEventListener('pointermove', (ev) => {
+        if (!draggingSpeaker) return;
+        const pos = canvasCoordsToRoom(ev);
+        draggingSpeaker.x = Math.max(-1.05, Math.min(1.05, pos.rx));
+        draggingSpeaker.y = Math.max(-1.08, Math.min(0.85, pos.ry));
+        // Prevent sitting exactly on top of wearer
+        if (Math.hypot(draggingSpeaker.x, draggingSpeaker.y) < 0.24) {
+          draggingSpeaker.y = -0.26;
+        }
+        updateSensorsFrame(Date.now());
+        pushLiveRadarIfActive();
+        renderAll(Date.now());
+      });
+
+      roomCanvas.addEventListener('pointerup', (ev) => {
+        if (draggingSpeaker) {
+          draggingSpeaker = null;
+          try { roomCanvas.releasePointerCapture(ev.pointerId); } catch (_) {}
+        }
+      });
+
+      function pushLiveRadarIfActive() {
+        if (!glasses.radar.active) return;
+        const activeSp = speakers.find((s) => s.id === activeSpeakerId) || speakers[0];
+        const info = speakerRoomInfo(activeSp);
+        const frames = P.encodeRadar({
+          activeSpeaker: activeSp.id,
+          bearing: info.relBearing,
+          takeTurns: glasses.radar.takeTurns,
+          yourTurn: glasses.radar.yourTurn,
+          warn5s: glasses.radar.warn5s,
+          pips: buildCurrentRadarPips(),
+          turnLabel: glasses.radar.turnLabel,
+        });
+        // Update silently on drag without spamming log history
+        for (let i = 0; i < frames.length; i++) {
+          glasses.feedFrame(frames[i], Date.now());
+        }
+      }
+
+      // =========================================================================
+      // Controls & Sensor Sliders
+      // =========================================================================
+      function syncSensorReadouts() {
+        yawVal.textContent = Math.round(glasses.yawDeg) + ' deg';
+        pitchVal.textContent = (glasses.pitchDeg > 0 ? '+' : '') + Math.round(glasses.pitchDeg) + ' deg';
+        dbVal.textContent = glasses.ambientDb + ' dB';
+
+        glasses.tick(Date.now(), glasses.pitchDeg);
+        if (glasses.glanceActive) {
+          glancePill.textContent = 'GLANCE ON';
+          glancePill.className = 'pill green';
+        } else {
+          glancePill.textContent = 'LEVEL';
+          glancePill.className = 'pill';
+        }
+        updateSensorsFrame(Date.now());
+      }
+
+      yawSlider.addEventListener('input', () => {
+        glasses.yawDeg = Number(yawSlider.value);
+        syncSensorReadouts();
+        pushLiveRadarIfActive();
+        renderAll(Date.now());
+      });
+
+      pitchSlider.addEventListener('input', () => {
+        cancelPitchAnim();
+        glasses.pitchDeg = Number(pitchSlider.value);
+        syncSensorReadouts();
+        renderAll(Date.now());
+      });
+
+      dbSlider.addEventListener('input', () => {
+        glasses.ambientDb = Number(dbSlider.value);
+        syncSensorReadouts();
+        renderAll(Date.now());
+      });
+
+      extSensorsChk.addEventListener('change', () => {
+        includeExtSensors = extSensorsChk.checked;
+        updateSensorsFrame(Date.now());
+      });
+
+      document.getElementById('resetSensorsBtn').addEventListener('click', () => {
+        cancelPitchAnim();
+        glasses.yawDeg = 0;
+        glasses.pitchDeg = 0;
+        yawSlider.value = 0;
+        pitchSlider.value = 0;
+        syncSensorReadouts();
+        pushLiveRadarIfActive();
+        renderAll(Date.now());
+      });
+
+      // Firmware Target toggle (synced between header and sensor deck)
+      function setFirmwareTarget(ver) {
+        glasses.setFirmwareProfile(ver);
+        const about = glasses.getAboutObject();
+        aboutJsonPre.textContent = JSON.stringify(about);
+        aboutKindsPill.textContent = 'kinds: [' + about.kinds.join(',') + ']';
+        aboutKindsPill.className = ver === '0.4.0' ? 'pill amber' : 'pill green';
+        fwStatusPill.textContent = 'v' + ver;
+        fwStatusPill.className = ver === '0.4.0' ? 'pill amber' : 'pill green';
+
+        document.querySelectorAll('[data-fw]').forEach((btn) => {
+          const isMatch = btn.dataset.fw === ver;
+          btn.classList.toggle('active', isMatch);
+          btn.classList.toggle('warn', isMatch && ver === '0.4.0');
+        });
+        renderAll(Date.now());
+      }
+
+      document.querySelectorAll('[data-fw]').forEach((btn) => {
+        btn.addEventListener('click', () => setFirmwareTarget(btn.dataset.fw));
+      });
+
+      // Viewport Mode Switcher (Compare All 3 vs focused single viewport)
+      const viewportsGrid = document.getElementById('viewportsGrid');
+      const vpCards = {
+        oled: document.getElementById('vpOled'),
+        xr: document.getElementById('vpXr'),
+        strip: document.getElementById('vpStrip'),
+      };
+
+      document.querySelectorAll('#viewportModeSeg button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#viewportModeSeg button').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const mode = btn.dataset.vp;
+          if (mode === 'all') {
+            viewportsGrid.classList.remove('single');
+            Object.values(vpCards).forEach((el) => el.classList.remove('vp-hidden'));
+          } else {
+            viewportsGrid.classList.add('single');
+            Object.entries(vpCards).forEach(([k, el]) => {
+              el.classList.toggle('vp-hidden', k !== mode);
+            });
+          }
+        });
+      });
+
+      // OLED phosphor tint switcher
+      document.querySelectorAll('#oledColorSeg button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#oledColorSeg button').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          oledFgColor = btn.dataset.oledColor;
+          renderAll(Date.now());
+        });
+      });
+
+      // Display Glasses Optics switcher (Full-Color XR vs Mono Waveguide)
+      document.querySelectorAll('#xrOpticsSeg button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#xrOpticsSeg button').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          xrWaveguideMode = btn.dataset.xr === 'waveguide';
+          renderAll(Date.now());
+        });
+      });
+
+      // Scenario tab switcher
+      document.querySelectorAll('#scenarioTabs .sc-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('#scenarioTabs .sc-tab').forEach((t) => t.classList.remove('active'));
+          document.querySelectorAll('.sc-panel').forEach((p) => p.classList.remove('active'));
+          tab.classList.add('active');
+          document.getElementById('sc-' + tab.dataset.sc).classList.add('active');
+        });
+      });
+
+      // =========================================================================
+      // Scenario Orchestration Helpers
+      // =========================================================================
+      const scenarioStatePill = document.getElementById('scenarioStatePill');
+
+      function stopScenarios(quiet) {
+        scenarioTimers.forEach((id) => clearTimeout(id));
+        scenarioTimers = [];
+        cancelPitchAnim();
+        if (!quiet) {
+          scenarioStatePill.textContent = 'Idle';
+          scenarioStatePill.className = 'pill';
+        }
+      }
+
+      function schedule(ms, fn) {
+        const id = setTimeout(fn, ms);
+        scenarioTimers.push(id);
+        return id;
+      }
+
+      function setScenarioBadge(label, cls) {
+        scenarioStatePill.textContent = label;
+        scenarioStatePill.className = 'pill ' + (cls || 'cyan');
+      }
+
+      document.getElementById('stopScenarioBtn').addEventListener('click', () => stopScenarios(false));
+
+      document.getElementById('clearHudBtn').addEventListener('click', () => {
+        stopScenarios(false);
+        glasses.reset();
+        glasses.yawDeg = Number(yawSlider.value);
+        glasses.pitchDeg = Number(pitchSlider.value);
+        glasses.ambientDb = Number(dbSlider.value);
+        dispatchFrames(P.encodeCaption({ kind: P.KIND.CLEAR }));
+      });
+
+      function cancelPitchAnim() {
+        if (pitchAnimRaf !== null) {
+          cancelAnimationFrame(pitchAnimRaf);
+          pitchAnimRaf = null;
+        }
+      }
+
+      function animatePitchTo(targetDeg, durationMs, onDone) {
+        cancelPitchAnim();
+        const startDeg = glasses.pitchDeg;
+        const startT = performance.now();
+        function step(t) {
+          const p = Math.min(1, (t - startT) / durationMs);
+          const eased = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+          glasses.pitchDeg = startDeg + (targetDeg - startDeg) * eased;
+          pitchSlider.value = Math.round(glasses.pitchDeg);
+          syncSensorReadouts();
+          renderAll(Date.now());
+          if (p < 1) {
+            pitchAnimRaf = requestAnimationFrame(step);
+          } else {
+            pitchAnimRaf = null;
+            if (onDone) onDone();
+          }
+        }
+        pitchAnimRaf = requestAnimationFrame(step);
+      }
+
+      // =========================================================================
+      // Scenario 1: Spatial Speaker Radar + Take Turns
+      // =========================================================================
+      function sendRadarTurnStep(speakerId, bearingFallback, captionKind, captionText, turnFlags, turnLabel) {
+        activeSpeakerId = speakerId;
+        const sp = speakers.find((s) => s.id === speakerId) || speakers[0];
+        const info = speakerRoomInfo(sp);
+        const brg = info ? Math.round(info.relBearing) : bearingFallback;
+
+        dispatchFrames(P.encodeRadar({
+          activeSpeaker: speakerId,
+          bearing: brg,
+          takeTurns: Boolean(turnFlags.takeTurns),
+          yourTurn: Boolean(turnFlags.yourTurn),
+          warn5s: Boolean(turnFlags.warn5s),
+          pips: buildCurrentRadarPips(),
+          turnLabel: turnLabel,
+        }));
+
+        if (captionText) {
+          dispatchFrames(P.encodeCaption({
+            kind: captionKind,
+            speaker: speakerId,
+            bearing: brg,
+            text: captionText,
+          }));
+        }
+      }
+
+      document.getElementById('playRadarBtn').addEventListener('click', () => {
+        stopScenarios(true);
+        setScenarioBadge('Playing: Radar + Take Turns', 'green');
+        const log = document.getElementById('radarScenarioLog');
+
+        // Position speakers cleanly at -38, 0, +42 deg
+        speakers[0].x = -0.58; speakers[0].y = -0.74;
+        speakers[1].x =  0.00; speakers[1].y = -0.82;
+        speakers[2].x =  0.60; speakers[2].y = -0.68;
+
+        const steps = [
+          [0,     () => { log.textContent = 'Step 1/6: Priya speaking ahead (0 deg), queue shows NEXT IN LINE.';
+                          sendRadarTurnStep(2, 0, P.KIND.LIVE, 'Let us split the field trials across two rooms...', { takeTurns: true }, 'NEXT 18s'); }],
+          [2200,  () => { log.textContent = 'Step 2/6: Priya finishes sentence; Alex takes floor on left (-38 deg).';
+                          sendRadarTurnStep(2, 0, P.KIND.FINAL, 'Let us split the field trials across two rooms.', { takeTurns: true }, 'NEXT 12s'); }],
+          [3200,  () => { sendRadarTurnStep(1, -38, P.KIND.LIVE, 'I measured clean DOA lock down to minus forty...', { takeTurns: true }, 'NEXT 6s'); }],
+          [5600,  () => { log.textContent = 'Step 3/6: YOUR TURN cue activates (flags bit 2 set)!';
+                          sendRadarTurnStep(1, -38, P.KIND.FINAL, 'I measured clean DOA lock down to minus forty.', { takeTurns: true, yourTurn: true }, 'YOUR 18s'); }],
+          [8200,  () => { log.textContent = 'Step 4/6: Countdown reaches 5s WARN (flags bit 3 flashing)!';
+                          sendRadarTurnStep(2, 0, P.KIND.LIVE, 'We can ship firmware 0.5.0 right after verification.', { takeTurns: true, yourTurn: true, warn5s: true }, 'WARN 5s'); }],
+          [11200, () => { log.textContent = 'Step 5/6: Handoff to Marcus on right (+42 deg).';
+                          sendRadarTurnStep(3, 42, P.KIND.FINAL, 'Great, I will run the commissioning walk next.', { takeTurns: true }, 'NEXT 24s'); }],
+          [13800, () => { setScenarioBadge('Complete: Radar', 'green');
+                          log.textContent = 'Scenario complete. Drag speakers or use cue buttons to test live.'; }],
+        ];
+        steps.forEach(([t, fn]) => schedule(t, fn));
+      });
+
+      document.getElementById('stepTurnNextBtn').addEventListener('click', () => {
+        sendRadarTurnStep(2, 0, P.KIND.LIVE, 'Priya is finishing her point on the microphone array.', { takeTurns: true }, 'NEXT 18s');
+      });
+      document.getElementById('stepTurnYoursBtn').addEventListener('click', () => {
+        sendRadarTurnStep(2, 0, P.KIND.FINAL, 'Floor handed over to you.', { takeTurns: true, yourTurn: true }, 'YOUR 18s');
+      });
+      document.getElementById('stepTurnWarnBtn').addEventListener('click', () => {
+        sendRadarTurnStep(3, 42, P.KIND.LIVE, 'Wrapping up the current turn window now.', { takeTurns: true, yourTurn: true, warn5s: true }, 'WARN 5s');
+      });
+
+      // =========================================================================
+      // Scenario 2: Ambient Sound-Marker Alerts (preserves lastFinal!)
+      // =========================================================================
+      function fireNamedAlert(type) {
+        const log = document.getElementById('alertScenarioLog');
+        // Ensure an active caption exists so we visibly prove lastFinal survives
+        if (!glasses.lastFinal && !glasses.liveText) {
+          dispatchFrames(P.encodeCaption({
+            kind: P.KIND.FINAL,
+            speaker: 2,
+            bearing: 0,
+            text: 'Let us review the Q3 acoustic test numbers.',
+          }));
+        }
+
+        if (type === 'smoke') {
+          log.textContent = 'Fired SMOKE ALARM (code=1, critical, 8s TTL). lastFinal stays safe in memory.';
+          dispatchFrames(P.encodeAlert({ code: P.ALERT_CODE.ALARM, severity: P.SEVERITY.CRITICAL, bearing: null, text: 'SMOKE ALARM' }));
+        } else if (type === 'doorbell') {
+          log.textContent = 'Fired DOORBELL (code=3, notice, 4s TTL, bearing -54 deg). Watch lastFinal return after 4s.';
+          dispatchFrames(P.encodeAlert({ code: P.ALERT_CODE.DOORBELL, severity: P.SEVERITY.NOTICE, bearing: -54, text: 'DOORBELL' }));
+        } else if (type === 'name') {
+          log.textContent = 'Fired NAME CALLOUT (code=5, urgent, 8s TTL, bearing +44 deg).';
+          dispatchFrames(P.encodeAlert({ code: P.ALERT_CODE.NAME, severity: P.SEVERITY.URGENT, bearing: 44, text: 'NAME CALLED: ALEX' }));
+        } else if (type === 'loud') {
+          log.textContent = 'Fired LOUD ROOM (code=8, notice, 4s TTL, 88 dB).';
+          glasses.ambientDb = 88;
+          dbSlider.value = 88;
+          syncSensorReadouts();
+          dispatchFrames(P.encodeAlert({ code: P.ALERT_CODE.LOUD_ROOM, severity: P.SEVERITY.NOTICE, bearing: null, text: 'LOUD ROOM 88dB' }));
+        } else if (type === 'clear') {
+          log.textContent = 'Sent ALERT clear_alert (flags bit 3). Preserved lastFinal restored immediately!';
+          dispatchFrames(P.encodeAlert({ code: 0, severity: 0, clear: true }));
+        }
+      }
+
+      document.querySelectorAll('[data-fire-alert]').forEach((btn) => {
+        btn.addEventListener('click', () => fireNamedAlert(btn.dataset.fireAlert));
+      });
+
+      document.getElementById('playAlertsSeqBtn').addEventListener('click', () => {
+        stopScenarios(true);
+        setScenarioBadge('Playing: Sound Alerts', 'amber');
+        const log = document.getElementById('alertScenarioLog');
+
+        schedule(0, () => {
+          dispatchFrames(P.encodeCaption({
+            kind: P.KIND.FINAL,
+            speaker: 2,
+            bearing: 0,
+            text: 'Let us review the Q3 acoustic test numbers.',
+          }));
+          log.textContent = 'Active caption set. Firing Doorbell (4s TTL) in 1s...';
+        });
+        schedule(1200, () => fireNamedAlert('doorbell'));
+        schedule(6000, () => { log.textContent = 'Notice how lastFinal returned cleanly! Next: Name Callout (+44 deg)...'; });
+        schedule(7200, () => fireNamedAlert('name'));
+        schedule(16200, () => fireNamedAlert('smoke'));
+        schedule(25000, () => {
+          setScenarioBadge('Complete: Alerts', 'green');
+          log.textContent = 'All alerts expired cleanly and preserved lastFinal intact.';
+        });
+      });
+
+      // =========================================================================
+      // Scenario 3: Glanceable Follow-Ups Card (+18 deg / +13 deg hysteresis)
+      // =========================================================================
+      function loadFollowupCard() {
+        dispatchFrames(P.encodeCard({
+          slot: P.CARD_SLOT.FOLLOWUP,
+          glanceOnly: true,
+          ttlCode: 0, // sticky
+          title: 'FOLLOW-UPS (3)',
+          lines: [
+            '1. Email Sarah spec',
+            '2. Order BNO085 x2',
+            '3. Book lab Friday',
+          ],
+        }));
+      }
+
+      document.getElementById('loadGlanceCardBtn').addEventListener('click', () => {
+        loadFollowupCard();
+        document.getElementById('glanceScenarioLog').textContent =
+          'Loaded glance_only card into slot 1. Drag Head Pitch past +18 deg to reveal it.';
+      });
+
+      document.getElementById('pitchUpBtn').addEventListener('click', () => animatePitchTo(24, 650));
+      document.getElementById('pitchLevelBtn').addEventListener('click', () => animatePitchTo(0, 650));
+      document.getElementById('clearGlanceSlotBtn').addEventListener('click', () => {
+        dispatchFrames(P.encodeCard({ slot: P.CARD_SLOT.FOLLOWUP, clear: true }));
+      });
+
+      document.getElementById('playGlanceBtn').addEventListener('click', () => {
+        stopScenarios(true);
+        setScenarioBadge('Playing: Glance Card', 'cyan');
+        const log = document.getElementById('glanceScenarioLog');
+
+        schedule(0, () => {
+          glasses.pitchDeg = 0;
+          pitchSlider.value = 0;
+          syncSensorReadouts();
+          dispatchFrames(P.encodeCaption({
+            kind: P.KIND.LIVE,
+            speaker: 2,
+            bearing: 0,
+            text: 'Before we wrap up, here are three action items for Friday.',
+          }));
+          log.textContent = '1/4: Captions streaming at level pitch (0 deg). Loading glance_only slot=1 card...';
+        });
+
+        schedule(1200, () => {
+          loadFollowupCard();
+          log.textContent = '2/4: Slot 1 card loaded silently without interrupting captions! Tilting head up past +18 deg...';
+        });
+
+        schedule(2600, () => {
+          animatePitchTo(24, 1400, () => {
+            log.textContent = '3/4: Pitch reached +24 deg (> +18 deg) -> Glance Card revealed on all viewports!';
+          });
+        });
+
+        schedule(6800, () => {
+          log.textContent = '4/4: Lowering head back below +13 deg hysteresis threshold -> returning to captions.';
+          animatePitchTo(0, 1400, () => {
+            setScenarioBadge('Complete: Glance', 'green');
+            log.textContent = 'Glance cycle complete. Try dragging Head Pitch between +13 deg and +18 deg to test hysteresis.';
+          });
+        });
+      });
+
+      // =========================================================================
+      // Scenario 4: Room Commissioning Walk (Interactive Venue Floorplan Grid)
+      // =========================================================================
+      const VENUE_ROWS = ['A', 'B', 'C', 'D'];
+      const VENUE_COLS = 6;
+      const venueGridEl = document.getElementById('venueGrid');
+      const venueTelemetryEl = document.getElementById('venueTelemetry');
+      let selectedSeatKey = null;
+
+      function computeSeatTelemetry(rowIdx, colIdx) {
+        const row = VENUE_ROWS[rowIdx];
+        const seat = colIdx + 1;
+        // Transmitter at front-center (col 2.5, row -0.6)
+        const dx = (colIdx - 2.5) * 2.4;
+        const dy = (rowIdx + 1.1) * 3.1;
+        const distM = Math.hypot(dx, dy);
+
+        // Modeled RF + Acoustic Dead Zone behind concrete pillar in back-right (C5, C6, D5, D6)
+        const inDeadZone = (rowIdx >= 2 && colIdx >= 4);
+        const inMarginal = (!inDeadZone && ((rowIdx === 3 && colIdx === 3) || (rowIdx === 2 && colIdx === 3) || (rowIdx === 3 && colIdx === 0)));
+
+        let sigDbm = Math.round(-48 - distM * 1.9);
+        let dlyMs = Math.round(8 + distM * 2.1);
+        let snrDb = Math.round(28 - distM * 0.9);
+        let paStatus = 'OK';
+        let verdict = 'PASS';
+
+        if (inDeadZone) {
+          sigDbm = -82 - (rowIdx - 2) * 3 - (colIdx - 4) * 2;
+          dlyMs = 44 + (rowIdx - 2) * 5;
+          snrDb = 5 + (5 - colIdx);
+          paStatus = 'LOW';
+          verdict = 'DEAD ZONE';
+        } else if (inMarginal) {
+          sigDbm = -73 - (rowIdx === 3 ? 2 : 0);
+          dlyMs = 31 + rowIdx * 2;
+          snrDb = 13;
+          paStatus = 'WEAK';
+          verdict = 'MARGINAL';
+        }
+
+        const zoneLabel = row + '-' + seat;
+        return { row, seat, zoneLabel, sigDbm, paStatus, dlyMs, snrDb, verdict, inDeadZone, inMarginal, distM };
+      }
+
+      function buildVenueGrid() {
+        venueGridEl.innerHTML = '';
+        for (let r = 0; r < VENUE_ROWS.length; r++) {
+          for (let c = 0; c < VENUE_COLS; c++) {
+            const t = computeSeatTelemetry(r, c);
+            const btn = document.createElement('button');
+            btn.className = 'seat-btn ' + (t.inDeadZone ? 'dead' : t.inMarginal ? 'marginal' : 'pass');
+            btn.dataset.seat = t.zoneLabel;
+            btn.innerHTML =
+              '<strong>' + t.zoneLabel + '</strong>' +
+              '<span class="seat-sub">' + t.sigDbm + 'dBm</span>';
+            btn.addEventListener('click', () => selectVenueSeat(r, c));
+            venueGridEl.appendChild(btn);
+          }
+        }
+      }
+
+      function selectVenueSeat(rowIdx, colIdx) {
+        const t = computeSeatTelemetry(rowIdx, colIdx);
+        selectedSeatKey = t.zoneLabel;
+        document.querySelectorAll('.seat-btn').forEach((b) => {
+          b.classList.toggle('selected', b.dataset.seat === selectedSeatKey);
+        });
+
+        venueTelemetryEl.innerHTML =
+          '<div style="color:var(--cyan); font-weight:700">SEAT ' + t.zoneLabel + ' (' + t.distM.toFixed(1) + 'm)</div>' +
+          '<div>SIG: <strong>' + t.sigDbm + ' dBm</strong></div>' +
+          '<div>PA:  <strong>' + t.paStatus + '</strong></div>' +
+          '<div>DLY: <strong>' + t.dlyMs + ' ms</strong></div>' +
+          '<div>SNR: <strong>' + t.snrDb + ' dB</strong></div>' +
+          '<div>STATUS: <strong style="color:' + (t.inDeadZone ? 'var(--red)' : t.inMarginal ? 'var(--amber)' : 'var(--green)') + '">' + t.verdict + '</strong></div>';
+
+        // Push live slot=2 commissioning CARD onto 128x64 HUD & all viewports
+        dispatchFrames(P.encodeCard({
+          slot: P.CARD_SLOT.COMMISSION,
+          glanceOnly: false,
+          ttlCode: 2, // 15s
+          title: 'ZONE ' + t.zoneLabel + ' [' + t.verdict + ']',
+          lines: [
+            'SIG ' + t.sigDbm + 'dBm PA:' + t.paStatus,
+            'DLY ' + t.dlyMs + 'ms  SNR ' + t.snrDb + 'dB',
+            t.inDeadZone ? 'ACTION: ADD RELAY' : (t.inMarginal ? 'CHECK SPEAKER AIM' : 'COVERAGE VERIFIED'),
+          ],
+        }));
+      }
+
+      document.getElementById('playWalkBtn').addEventListener('click', () => {
+        stopScenarios(true);
+        setScenarioBadge('Playing: Venue Walk', 'cyan');
+        const tour = [
+          [0, 2], [0, 0], [1, 1], [1, 4], [2, 2], [2, 4], [2, 5], [3, 5], [3, 3], [1, 2],
+        ];
+        tour.forEach(([r, c], idx) => {
+          schedule(idx * 1500, () => {
+            selectVenueSeat(r, c);
+            if (idx === tour.length - 1) {
+              setScenarioBadge('Complete: Venue Walk', 'green');
+            }
+          });
+        });
+      });
+
+      document.getElementById('clearCommissionBtn').addEventListener('click', () => {
+        dispatchFrames(P.encodeCard({ slot: P.CARD_SLOT.COMMISSION, clear: true }));
+      });
+
+      buildVenueGrid();
+
+      // =========================================================================
+      // Scenario 5: Open Host-Plugin Live Composer
+      // =========================================================================
+      const cmpKind = document.getElementById('cmpKind');
+      const cmpArg1 = document.getElementById('cmpArg1');
+      const cmpArg1Wrap = document.getElementById('cmpArg1Wrap');
+      const cmpArg1Label = document.getElementById('cmpArg1Label');
+      const cmpAlertCodeWrap = document.getElementById('cmpAlertCodeWrap');
+      const cmpAlertCode = document.getElementById('cmpAlertCode');
+      const cmpSeverityWrap = document.getElementById('cmpSeverityWrap');
+      const cmpSeverity = document.getElementById('cmpSeverity');
+      const cmpTtlWrap = document.getElementById('cmpTtlWrap');
+      const cmpTtl = document.getElementById('cmpTtl');
+      const cmpBearing = document.getElementById('cmpBearing');
+      const cmpMtu = document.getElementById('cmpMtu');
+      const cmpGlance = document.getElementById('cmpGlance');
+      const cmpClear = document.getElementById('cmpClear');
+      const cmpClearAlert = document.getElementById('cmpClearAlert');
+      const cmpTakeTurns = document.getElementById('cmpTakeTurns');
+      const cmpYourTurn = document.getElementById('cmpYourTurn');
+      const cmpWarn5s = document.getElementById('cmpWarn5s');
+      const cmpCardFlags = document.getElementById('cmpCardFlags');
+      const cmpAlertFlags = document.getElementById('cmpAlertFlags');
+      const cmpRadarFlags = document.getElementById('cmpRadarFlags');
+      const cmpText = document.getElementById('cmpText');
+      const cmpTextLabel = document.getElementById('cmpTextLabel');
+      const cmpPreviewMeta = document.getElementById('cmpPreviewMeta');
+
+      function updateComposerVisibility() {
+        const k = Number(cmpKind.value);
+        const isCard = k === P.KIND.CARD;
+        const isAlert = k === P.KIND.ALERT;
+        const isRadar = k === P.KIND.RADAR;
+
+        cmpArg1Wrap.style.display = isAlert ? 'none' : 'flex';
+        cmpAlertCodeWrap.style.display = isAlert ? 'flex' : 'none';
+        cmpSeverityWrap.style.display = isAlert ? 'flex' : 'none';
+        cmpTtlWrap.style.display = isCard ? 'flex' : 'none';
+
+        cmpCardFlags.style.display = isCard ? 'flex' : 'none';
+        cmpAlertFlags.style.display = isAlert ? 'flex' : 'none';
+        cmpRadarFlags.style.display = isRadar ? 'flex' : 'none';
+
+        if (isCard) {
+          cmpArg1Label.textContent = 'Card Slot (0..15)';
+          cmpTextLabel.textContent = 'Card UTF-8 (Line 1 = Title, Lines 2..4 = Body)';
+        } else if (isAlert) {
+          cmpTextLabel.textContent = 'Alert Label UTF-8';
+        } else if (isRadar) {
+          cmpArg1Label.textContent = 'Active Speaker (0..255)';
+          cmpTextLabel.textContent = 'Radar Pipe Tokens (id:deg:name|T:label)';
+        } else {
+          cmpArg1Label.textContent = 'Speaker Number (0..255)';
+          cmpTextLabel.textContent = 'Caption / Note UTF-8 Text';
+        }
+        updateComposerPreviewMeta();
+      }
+
+      function buildComposerFrames() {
+        const k = Number(cmpKind.value);
+        const mtu = Number(cmpMtu.value) || 247;
+        const bearingVal = cmpBearing.value.trim() === '' ? null : Number(cmpBearing.value);
+        const text = cmpText.value;
+
+        if (k === P.KIND.ALERT) {
+          return P.encodeAlert({
+            code: Number(cmpAlertCode.value),
+            severity: Number(cmpSeverity.value),
+            bearing: bearingVal,
+            clear: cmpClearAlert.checked,
+            text,
+            mtu,
+          });
+        }
+        if (k === P.KIND.CARD) {
+          return P.encodeCard({
+            slot: Number(cmpArg1.value),
+            glanceOnly: cmpGlance.checked,
+            clear: cmpClear.checked,
+            ttlCode: Number(cmpTtl.value),
+            bearing: bearingVal,
+            text,
+            mtu,
+          });
+        }
+        if (k === P.KIND.RADAR) {
+          return P.encodeRadar({
+            activeSpeaker: Number(cmpArg1.value),
+            bearing: bearingVal,
+            takeTurns: cmpTakeTurns.checked,
+            yourTurn: cmpYourTurn.checked,
+            warn5s: cmpWarn5s.checked,
+            text,
+            mtu,
+          });
+        }
+        return P.encodeCaption({
+          kind: k,
+          speaker: Number(cmpArg1.value),
+          bearing: bearingVal,
+          text,
+          mtu,
+        });
+      }
+
+      function updateComposerPreviewMeta() {
+        const frames = buildComposerFrames();
+        const bytes = frames.reduce((s, f) => s + f.length, 0);
+        cmpPreviewMeta.textContent = 'Encoded: ' + frames.length + (frames.length === 1 ? ' chunk' : ' chunks') + ', ' + bytes + ' bytes total';
+      }
+
+      [cmpKind, cmpArg1, cmpAlertCode, cmpSeverity, cmpTtl, cmpBearing, cmpMtu,
+       cmpGlance, cmpClear, cmpClearAlert, cmpTakeTurns, cmpYourTurn, cmpWarn5s, cmpText].forEach((el) => {
+        el.addEventListener('input', updateComposerPreviewMeta);
+        el.addEventListener('change', updateComposerVisibility);
+      });
+
+      document.getElementById('cmpSendBtn').addEventListener('click', () => {
+        const frames = buildComposerFrames();
+        dispatchFrames(frames, { mtu: Number(cmpMtu.value) || 247, source: 'composer' });
+      });
+
+      document.querySelectorAll('[data-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const p = btn.dataset.preset;
+          if (p === 'ha-door') {
+            cmpKind.value = String(P.KIND.ALERT);
+            cmpAlertCode.value = String(P.ALERT_CODE.DOORBELL);
+            cmpSeverity.value = String(P.SEVERITY.URGENT);
+            cmpClearAlert.checked = false;
+            cmpBearing.value = '-46';
+            cmpMtu.value = '247';
+            cmpText.value = 'FRONT DOOR: DELIVERY';
+          } else if (p === 'calendar') {
+            cmpKind.value = String(P.KIND.CARD);
+            cmpArg1.value = '1';
+            cmpGlance.checked = true;
+            cmpClear.checked = false;
+            cmpTtl.value = '3';
+            cmpBearing.value = '';
+            cmpMtu.value = '247';
+            cmpText.value = 'NEXT: 14:30 SYNC\nROOM: LAB 2B\nHOST: DR. CHEN\nIN 8 MINUTES';
+          } else if (p === 'plugin4') {
+            cmpKind.value = String(P.KIND.CARD);
+            cmpArg1.value = '4';
+            cmpGlance.checked = false;
+            cmpClear.checked = false;
+            cmpTtl.value = '2';
+            cmpBearing.value = '';
+            cmpMtu.value = '247';
+            cmpText.value = 'HOME ASSISTANT\nKITCHEN: 21.4 C\nHVAC: ECO MODE\nSOLAR: +3.8 KW';
+          } else if (p === 'mtu-chunk') {
+            cmpKind.value = String(P.KIND.LIVE);
+            cmpArg1.value = '2';
+            cmpBearing.value = '12';
+            cmpMtu.value = '23';
+            cmpText.value = 'UTF-8 boundary test: caf\u00e9 45\u00b0 \u6771\u4eac acoustic metrics across BLE 4.0 chunks.';
+          }
+          updateComposerVisibility();
+          const frames = buildComposerFrames();
+          dispatchFrames(frames, { mtu: Number(cmpMtu.value) || 247, source: 'preset' });
+        });
+      });
+
+      // =========================================================================
+      // Main Render & Tick Loop (keeps TTL bars and timers crisp at 15 Hz)
+      // =========================================================================
+      function renderAll(now) {
+        glasses.tick(now, glasses.pitchDeg);
+        renderOledBuffer(now);
+        renderXrGlasses(now);
+        renderTableStrip(now);
+        renderRoomPad();
+      }
+
+      // Initial boot state
+      setFirmwareTarget('0.5.0');
+      updateComposerVisibility();
+      syncSensorReadouts();
+
+      // Seed an inviting initial live state so all 3 viewports look alive immediately
+      dispatchFrames(P.encodeRadar({
+        activeSpeaker: 2,
+        bearing: 0,
+        takeTurns: true,
+        pips: buildCurrentRadarPips(),
+        turnLabel: 'NEXT 18s',
+      }));
+      dispatchFrames(P.encodeCaption({
+        kind: P.KIND.FINAL,
+        speaker: 2,
+        bearing: 0,
+        text: 'Welcome to Open Glasses v1.1. Pick a scenario below!',
+      }));
+
+      setInterval(() => {
+        const now = Date.now();
+        updateSensorsFrame(now);
+        renderAll(now);
+      }, 66);
+    })();
+  </script>
+</body>
+</html>
