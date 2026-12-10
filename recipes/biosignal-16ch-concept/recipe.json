@@ -1,0 +1,16 @@
+{
+ "id": "biosignal-16ch-concept",
+ "kind": "concept",
+ "electrodes": true,
+ "name": "16-channel biosignal module (R&D concept, text only)",
+ "summary": "A research note on a custom circuit board that would record 16 channels of skin-electrode signals. Text only: no parts list and no wiring.",
+ "status": "idea",
+ "by": "HearAura",
+ "soldering": "yes",
+ "gives": [],
+ "parts": [],
+ "optional": [],
+ "lessons": [],
+ "notes": "Text only. This concept touches the skin with electrodes and would need a custom circuit board, so the project publishes no wiring, no parts list and no build steps for it. Nobody has built it. It is not a medical device and makes no medical or health claim. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
+ "builds": []
+}

@@ -1,5 +1,6 @@
 {
  "id": "one-eye-flex",
+ "kind": "build",
  "name": "One-eye caption glasses with the ready-made strip",
  "summary": "The homemade floating screen in front of one eye, with the bought strip doing the listening. Less wiring than four microphones, more soldering than the other strip recipes.",
  "status": "designed",

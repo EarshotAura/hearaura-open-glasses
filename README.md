@@ -33,20 +33,18 @@ recipe merged here shows up there.
 | [One-eye glasses with the ready-made strip](recipes/one-eye-flex/recipe.json) | The homemade one-eye screen, with the bought strip listening | designed, not yet built |
 | [Homemade microphone strip](recipes/homemade-strip/recipe.json) | The strip, made from four microphones on a ruler; no soldering | designed, not yet built |
 | [One-eye glasses with a microphone strip](recipes/one-eye-strip/recipe.json) | All homemade: the one-eye screen plus the row of microphones | designed, not yet built |
-| [Single-color XR glasses (Slim Daily)](recipes/single-color-xr-slim/recipe.json) | Lightweight camera-free DigiKey monochrome green XR frame (0.91" OLED, BNO085, stereo mics, temple tap) | designed |
-| [Single-color XR glasses (Studio Balanced)](recipes/single-color-xr-studio/recipe.json) | Balanced DigiKey monochrome green XR build (1.12" 128x128 OLED, Sense camera, ICS-43434 pair, haptics, fuel gauge) | designed |
-| [Single-color XR glasses (Higher-End Pro 360)](recipes/single-color-xr-pro/recipe.json) | Flagship DigiKey monochrome green XR rig (1.12" 128x128 OLED, Sense camera, 4x ICS-43434 360-deg DOA, haptics, fuel gauge, tap) | designed |
-| [Multi-color RGB OLED XR glasses](recipes/multi-color-xr-rgb/recipe.json) | Full-color self-emissive 1.27" 128x96 RGB OLED (zero LCD backlight glow), BNO085, stereo ICS-43434, AW9523 GPIO expander, haptics, fuel gauge, tap | designed |
-| [Wheelchair Multimodal Assistive & Neuro XR Glasses](recipes/assistive-neuro-xr-wheelchair/recipe.json) | Penultimate non-invasive AAC & neuro-intent rig: RGB OLED + 7 modalities (head aim, dual optical blink/lux, sip-and-puff, EOG/alpha-EEG w/ lead-off detect, jaw/brow EMG, 3.5 mm wheelchair switch jack, stereo mics, local AAC voice speaker, silent haptics, 1200 mAh isolated LiPo) | designed |
-| [HearAura Neuro Pro (16-Ch ADS1299 R&D Module)](recipes/hearaura-neuro-pro/recipe.json) | Standalone wireless custom-PCB neural R&D platform: 2x TI ADS1299 (16-ch 24-bit EEG/EOG/EMG), XIAO nRF52840 BLE, bilateral MAXM86161 PPG, BNO086 IMU, AD5940 EDA, experimental ADPD4100 fNIRS, binocular OV9281 IR eye tracking | idea |
-| [Construction Hard-Hat Spatial Spotter](recipes/workplace-construction-hardhat/recipe.json) | Clip-on hard-hat HUD + robot spotter: RGB OLED, 4 m laser ToF keep-out tagger, +/-200g impact/fall pause, diesel NOx/VOC, 120k lux auto-brightness, 915 MHz LoRa, high-SPL mics, haptics | designed |
-| [CNC & Cobot Tending-Cell Safety-Glasses HUD](recipes/workplace-cnc-machinery-cobot/recipe.json) | Clip-on ANSI Z87.1 shop HUD for Graft Robotics CNC cells: 8x8 IR thermal spindle/billet hotspot array, coolant-mist/VOC monitor, 4 m ToF, glove-friendly 3.5 mm switch jack, RGB OLED | designed |
-| [Firefighter / Rescue Thermal Vision Visor (Demo)](recipes/workplace-firefighter-thermal-visor/recipe.json) | Non-NFPA R&D showcase visor pairing live 32x24 MLX90640 Far-IR thermal overlay on RGB OLED with CO2, VOC/baro floor altitude, +/-200g man-down, and 915 MHz LoRa to rescue scout robots | designed |
-| [Warehouse / AMR Fleet Coordinator Visor](recipes/workplace-warehouse-fleet-uwb/recipe.json) | Hands-free bump-cap visor: 8x8 64-zone VL53L5CX depth, DWM3000 UWB sub-10 cm AMR/forklift ranging, XIAO Sense QR/bin camera, local speech confirmations, 1200 mAh shift battery | designed |
-| [Off-Grid Field, Ag & Rover/Drone Helmet](recipes/workplace-field-ag-lora-gnss/recipe.json) | Outdoor sun-brim helmet for field tractors/rovers/drones: PA1010D/SAM-M10Q GNSS geofence HUD, 915 MHz LoRa multi-km link, 4 m laser waypoint tagger, BME688 weather, 120k lux daylight sensor | designed |
 
 "Designed" means written down and not yet built by anyone. If you build
 one, tell us: that is the most useful thing you can add.
+
+### R&D Concepts (not tested, not for building)
+
+Eleven more ideas live in [`docs/RD-CONCEPTS.md`](docs/RD-CONCEPTS.md):
+other screens, workplace and helmet displays, and two text-only notes about
+skin electrodes. Each recipe file says `"kind": "concept"`. Nobody has
+built them, the firmware does not drive their extra parts, and the guide
+does not offer them under "Build this". None is a medical device or
+safety equipment.
 
 ## What is here
 
@@ -57,11 +55,9 @@ one, tell us: that is the most useful thing you can add.
 | `firmware/` | The program for a Seeed XIAO ESP32-S3 (Sense), a PlatformIO project |
 | `docs/PROTOCOL.md` | The Bluetooth link between the glasses and HearAura |
 | `docs/DESIGN-NOTES.md` | Why the parts were chosen, wiring, and what "3D" honestly means |
-| `docs/PINOUTS.md` | Master XIAO ESP32-S3 pinout, zero-conflict I2C address map, stereo/quad I2S mic straps, safe LiPo power tree, touch & haptics |
-| `docs/SINGLE-COLOR-XR-BUILD-GUIDES.md` | Tiered DigiKey single-color (`#5CFF9D`), multi-color RGB OLED, and wheelchair multimodal XR glasses guides with DigiKey Fast Add CSVs |
-| `docs/HEARAURA-NEURO-PRO-BOM.md` | High-end 16-channel `2x ADS1299` HearAura Neuro Pro R&D DigiKey BOM (18 lines: 13 core + 5 eval kits), montage allocation, and electrical/optical safety notes |
-| `docs/WORKPLACE-ROBOT-HELMET-BOMS.md` | Five industrial & helmet XR + robot-companion BOMs (Construction, CNC/Cobot, Firefighter Thermal Demo, Warehouse UWB/AMR, Off-Grid Ag/Field) with DigiKey CSVs and PPE/0 PL/SIL safety rules |
+| `docs/RD-CONCEPTS.md` | R&D Concepts: not tested, not for building. Design notes in `docs/rd-concepts/` |
 | `tests/test_doa.c` | Runs the direction sums on simulated sound |
+| `tests/test_recipes.py` | Fails if an R&D concept is offered as a build |
 | `hosts/` | Apps that can drive the glasses, and a small example for a laptop |
 | `scripts/check.py` | Checks every recipe and rebuilds `recipes/index.json` |
 | `scripts/find_parts.py` | Looks each part up at its shops and writes back today's price and whether it is in stock |
@@ -111,6 +107,7 @@ a wide-angle lens.
 
 ```
 python3 scripts/check.py --check                       # recipes and parts
+python3 tests/test_recipes.py                          # concepts stay off the build path
 cc -O2 -o test_doa tests/test_doa.c -lm && ./test_doa   # the direction sums
 cd firmware && pio run                                  # the firmware builds
 ```
@@ -126,8 +123,10 @@ cd firmware && pio run                                  # the firmware builds
 
 ## Privacy
 
-Camera pictures are analysed on the board and dropped. Only angles and a
-distance go to the iPhone. Speakers are numbered by where they are; nobody
+As written, the firmware analyses camera pictures on the board and drops
+them, and sends only angles and a distance to the iPhone. It has not yet
+run on a real board, so this is how the program is written, not something
+anyone has measured. Speakers are numbered by where they are; nobody
 is recognised, and nothing about a voice or a face is stored.
 
 ## Licence

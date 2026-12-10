@@ -1,8 +1,9 @@
 {
  "id": "workplace-construction-hardhat",
- "name": "Construction Hard-Hat Spatial HUD & Heavy-Equipment Spotter",
- "summary": "Non-invasive clip-on hard-hat XR visor combining RGB OLED captions, 4 m laser ToF landmark ranging, +/-200g impact/fall telemetry, diesel NOx/VOC awareness, 120k lux outdoor auto-brightness, 915 MHz LoRa job-site robot link, high-SPL stereo mics, and haptics felt through earmuffs.",
- "status": "designed",
+ "kind": "concept",
+ "name": "Hard-hat clip-on display (R&D concept)",
+ "summary": "A research sketch: a small display clipped to a hard-hat brim that shows robot status from a job site, with a distance sensor, an air sensor, a light sensor and a LoRa radio. Not tested.",
+ "status": "idea",
  "by": "HearAura",
  "soldering": "some",
  "gives": [
@@ -12,46 +13,9 @@
   "voice-direction",
   "distance"
  ],
- "parts": [
-  "xiao-plain",
-  "oled-127-rgb-ssd1351",
-  "bno085",
-  "mux-pca9548a",
-  "gpio-aw9523",
-  "tof-vl53l1x",
-  "accel-adxl375-200g",
-  "gas-sgp41-nox-voc",
-  "lux-veml7700-sun",
-  "lora-rfm95w-915",
-  "mics-ics43434-pair",
-  "switch-jack-35mm",
-  "haptic-drv2605l",
-  "haptic-motor",
-  "lipo-1200-protected",
-  "fuel-gauge-max17048",
-  "jst-ph-pigtail",
-  "jst-ph-breakout",
-  "stemma-cables-kit",
-  "silicone-ribbon-30awg",
-  "optics-lab-edmund",
-  "mirror"
- ],
- "optional": [
-  "oled-112-sh1107",
-  "green-filter-gel",
-  "uwb-dwm3000evb",
-  "gnss-pa1010d"
- ],
- "lessons": [
-  "parts",
-  "wake",
-  "screen",
-  "cord",
-  "float",
-  "look",
-  "ears",
-  "wear"
- ],
- "notes": "Construction job-site hard-hat visor ($230.24 live DigiKey list https://www.digikey.com/en/mylists/list/RDEDDX5PBI). Mount exclusively via non-invasive external brim/accessory-slot clips (NEVER drill, heat, or apply solvents to an ANSI Z89.1 / EN 397 hard-hat shell). All HUD alerts, LoRa robot links, gas indicators, and ADXL375 impact-triggered software_hold broadcasts carry 0 PL/SIL and never replace certified PPE, site spotters, or hardwired ISO 13850 E-stops. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+ "parts": [],
+ "optional": [],
+ "lessons": [],
+ "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. It is not protective equipment, not a gas detector and not a fall detector, and it must never be relied on to warn anyone. Never drill, heat or glue a hard hat. Any robot status it shows is display only: robot-gate is a software check with no PL or SIL credit, and it never replaces a hardwired emergency stop. Notes are in docs/rd-concepts/WORKPLACE-HELMETS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md. The parts list is kept with the R&D concepts in docs/rd-concepts/concept-parts.json, not on the build guide.",
  "builds": []
 }

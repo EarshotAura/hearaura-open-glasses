@@ -1,5 +1,6 @@
 {
  "id": "your-recipe-name",
+ "kind": "build",
  "name": "A short name",
  "summary": "One or two sentences: what it is and who it is for.",
  "status": "idea",

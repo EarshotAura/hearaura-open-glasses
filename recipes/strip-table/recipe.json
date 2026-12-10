@@ -1,5 +1,6 @@
 {
  "id": "strip-table",
+ "kind": "build",
  "name": "Table captions with the ready-made strip",
  "summary": "The strip and a small screen stand on the table. The screen shows what is said, each speaker's number, and which side they are on. Nothing to wear.",
  "status": "designed",

@@ -1,5 +1,6 @@
 {
  "id": "homemade-strip",
+ "kind": "build",
  "name": "Display glasses with a homemade microphone strip",
  "summary": "The bought microphone strip, made yourself: four small microphones taped along a ruler. Cheaper, no soldering, and the camera adds how far away the speaker is.",
  "status": "designed",

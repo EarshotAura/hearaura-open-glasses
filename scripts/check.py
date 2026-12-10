@@ -12,6 +12,11 @@ import json, pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STATUS = ["idea", "designed", "partly built", "built"]
+# "build": on the guide's "Build this" path. "concept": an R&D idea, not
+# tested and not for building; the guide lists it only under R&D Concepts
+# and links to docs/RD-CONCEPTS.md.
+KINDS = ["build", "concept"]
+CONCEPT_LABEL = "(R&D concept"
 SOLDERING = ["none", "last step", "some", "yes"]
 GIVES = ["captions", "see-through", "two-eye-display", "head-direction", "voice-direction", "ahead-behind", "distance", "captions-by-speaker"]
 LESSONS = ["parts", "wake", "screen", "cord", "float", "plug", "look", "ears", "eye", "wear",
@@ -40,13 +45,35 @@ def main():
             problems.append(f"{folder.name}: recipe.json is not valid JSON ({error})")
             continue
         say = lambda text: problems.append(f"{folder.name}: {text}")
-        for key in ("id", "name", "summary", "status", "by", "soldering", "gives", "parts", "optional", "lessons", "notes", "builds"):
+        for key in ("id", "kind", "name", "summary", "status", "by", "soldering", "gives", "parts", "optional", "lessons", "notes", "builds"):
             if key not in recipe:
                 say(f"missing \"{key}\"")
         if recipe.get("id") != folder.name:
             say(f"\"id\" must be the folder name, {folder.name}")
         if recipe.get("status") not in STATUS:
             say(f"\"status\" must be one of {STATUS}")
+        if recipe.get("kind") not in KINDS:
+            say(f"\"kind\" must be one of {KINDS}")
+        if recipe.get("kind") == "concept":
+            if recipe.get("lessons"):
+                say("a concept is not for building: \"lessons\" must be empty")
+            if CONCEPT_LABEL not in recipe.get("name", ""):
+                say(f"a concept's name must say \"{CONCEPT_LABEL})\" so nobody mistakes it for a build")
+            if recipe.get("status") in ("partly built", "built"):
+                say("a concept with a build report is a build: make it \"kind\": \"build\" and add its lessons")
+            if recipe.get("parts") or recipe.get("optional"):
+                say("a concept is text only on the guide: \"parts\" and \"optional\" must be empty "
+                    "(keep its parts list in docs/rd-concepts/concept-parts.json)")
+        if recipe.get("electrodes") is True:
+            if recipe.get("kind") != "concept":
+                say("a recipe with skin electrodes can only be a concept")
+            if recipe.get("parts") or recipe.get("optional"):
+                say("a skin-electrode concept is text only: \"parts\" and \"optional\" must be empty")
+        elif "electrodes" in recipe:
+            say("\"electrodes\" is either true or left out")
+        for part in recipe.get("parts", []) + recipe.get("optional", []):
+            if any(word in part for word in ("electrode", "eeg", "emg", "biopotential")):
+                say(f"part \"{part}\" touches the skin: skin-electrode recipes are text-only concepts")
         if recipe.get("soldering") not in SOLDERING:
             say(f"\"soldering\" must be one of {SOLDERING}")
         for part in recipe.get("parts", []) + recipe.get("optional", []):

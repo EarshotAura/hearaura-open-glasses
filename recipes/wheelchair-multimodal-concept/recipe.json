@@ -1,0 +1,16 @@
+{
+ "id": "wheelchair-multimodal-concept",
+ "kind": "concept",
+ "electrodes": true,
+ "name": "Multimodal input glasses (R&D concept, text only)",
+ "summary": "A research note on combining head motion, blink sensing, sip-and-puff, a switch jack and skin-electrode signals as ways to send input. Text only: no parts list and no wiring.",
+ "status": "idea",
+ "by": "HearAura",
+ "soldering": "yes",
+ "gives": [],
+ "parts": [],
+ "optional": [],
+ "lessons": [],
+ "notes": "Text only. This concept touches the skin with electrodes, so the project publishes no wiring, no parts list and no build steps for it. Nobody has built it. It is not a medical device and makes no medical or health claim. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
+ "builds": []
+}

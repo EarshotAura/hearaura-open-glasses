@@ -1,5 +1,6 @@
 {
  "id": "one-eye",
+ "kind": "build",
  "name": "One-eye caption glasses",
  "summary": "Captions floating in front of one eye, with the glasses knowing where each voice is and how far away the speaker is.",
  "status": "designed",

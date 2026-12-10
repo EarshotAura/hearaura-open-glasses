@@ -20,6 +20,7 @@ different parts, a different display, a different board? That is a recipe.
    | Field | What to put |
    |---|---|
    | `id` | The folder name |
+   | `kind` | `build` for a recipe the guide offers under "Build this". `concept` for an R&D idea that is not tested and not for building: the guide lists it only under R&D Concepts, its `lessons` must be empty, and its name must say "(R&D concept)". See [docs/RD-CONCEPTS.md](docs/RD-CONCEPTS.md). Recipes with skin electrodes are text-only concepts: no parts, no wiring |
    | `name`, `summary` | What a beginner would call it, and one or two sentences |
    | `status` | `idea`, `designed`, `partly built` or `built`. Be honest: "built" needs an entry in `builds` |
    | `by` | Your name or handle |

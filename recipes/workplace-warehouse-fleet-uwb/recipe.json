@@ -1,8 +1,9 @@
 {
  "id": "workplace-warehouse-fleet-uwb",
- "name": "Warehouse / Logistics & Multi-AMR Fleet Coordinator Visor",
- "summary": "Hands-free bump-cap/headband visor for fulfillment floors and mobile robot fleets: 8x8 64-zone VL53L5CX 3D ToF depth array, Qorvo DWM3000 UWB sub-10 cm AMR/forklift ranging, XIAO Sense QR/bin camera, local AAC/voice speaker confirmations, stereo mics, and all-shift 1200 mAh LiPo.",
- "status": "designed",
+ "kind": "concept",
+ "name": "Warehouse visor with UWB ranging (R&D concept)",
+ "summary": "A research sketch: a small display on a bump cap with an 8x8 depth sensor, a UWB ranging board and the camera board, to show robot positions on a warehouse floor. Not tested.",
+ "status": "idea",
  "by": "HearAura",
  "soldering": "some",
  "gives": [
@@ -12,44 +13,9 @@
   "voice-direction",
   "distance"
  ],
- "parts": [
-  "xiao-sense",
-  "oled-127-rgb-ssd1351",
-  "bno085",
-  "mux-pca9548a",
-  "gpio-aw9523",
-  "tof-vl53l5cx-8x8",
-  "uwb-dwm3000evb",
-  "mics-ics43434-pair",
-  "amp-max98357a",
-  "speaker-mini-oval",
-  "touch-at42qt1010",
-  "haptic-drv2605l",
-  "haptic-motor",
-  "lipo-1200-protected",
-  "fuel-gauge-max17048",
-  "jst-ph-pigtail",
-  "jst-ph-breakout",
-  "stemma-cables-kit",
-  "silicone-ribbon-30awg",
-  "optics-lab-edmund",
-  "mirror"
- ],
- "optional": [
-  "xiao-plain",
-  "oled-096-rgb-ssd1331"
- ],
- "lessons": [
-  "parts",
-  "wake",
-  "screen",
-  "cord",
-  "float",
-  "look",
-  "ears",
-  "eye",
-  "wear"
- ],
- "notes": "Warehouse and AMR fleet coordinator visor ($223.03 live DigiKey list https://www.digikey.com/en/mylists/list/PM7HKJNK7O w/ XIAO Sense, or ~$213.14 w/ standard XIAO ESP32-S3). Pairs hands-free QR/pallet dispatch with live 8x8 depth clearance and UWB AMR bearing cues (0 PL/SIL visual awareness only; never replaces forklift/AMR hardware lidar safety scanners or ANSI/ITSDF B56.5 compliance). See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+ "parts": [],
+ "optional": [],
+ "lessons": [],
+ "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. It is not a collision warning. It never replaces the safety scanners on forklifts or mobile robots, or a hardwired emergency stop. Notes are in docs/rd-concepts/WORKPLACE-HELMETS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md. The parts list is kept with the R&D concepts in docs/rd-concepts/concept-parts.json, not on the build guide.",
  "builds": []
 }
