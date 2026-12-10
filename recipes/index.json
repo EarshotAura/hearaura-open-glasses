@@ -974,6 +974,237 @@
      "price": 150
     }
    ]
+  },
+  "afe-ads1299-dual": {
+   "name": "2x Texas Instruments ADS1299IPAG 8-Ch 24-Bit Biopotential AFE (16-Ch Combined)",
+   "what": "Dual synchronized 8-channel 24-bit simultaneous-sampling EEG/EOG/EMG analog front-ends with PGA and lead-off detection in 64-TQFP (DigiKey 296-35009-ND x2; check Cut Tape 296-34818-1-ND when Tray is backordered).",
+   "price": 201,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "296-35009-ND",
+     "mpn": "ADS1299IPAG",
+     "qty": 2,
+     "url": "https://www.digikey.com/en/products/detail/texas-instruments/ADS1299IPAG/3675170",
+     "price": 200.7,
+     "stock": false,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "ppg-maxm86161-pair": {
+   "name": "2x Analog Devices MAXM86161AEFD+T Optical PPG Sensor",
+   "what": "Bilateral integrated optical pulse sensors for around-ear heart-rate and pulse experimentation (OLGA SMD package for custom PCB; DigiKey 175-MAXM86161AEFD+TCT-ND x2).",
+   "price": 26,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "175-MAXM86161AEFD+TCT-ND",
+     "mpn": "MAXM86161AEFD+T",
+     "qty": 2,
+     "url": "https://www.digikey.com/en/products/detail/analog-devices-inc-maxim-integrated/MAXM86161AEFD-T/28812559",
+     "price": 25.98,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "imu-bno086-ic": {
+   "name": "CEVA BNO086 9-Axis Motion Tracking IMU IC",
+   "what": "Bare SMD 9-axis IMU with embedded sensor fusion for custom Neuro Pro PCB (DigiKey 1888-BNO086CT-ND; bench breakout alternative 1568-22857-ND).",
+   "price": 16,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "1888-BNO086CT-ND",
+     "mpn": "BNO086",
+     "url": "https://www.digikey.com/en/products/detail/ceva-technologies-inc/BNO086/14114190",
+     "price": 15.79,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "eda-ad5940": {
+   "name": "Analog Devices AD5940BCBZ-RL7 Bioimpedance & EDA AFE",
+   "what": "Precision 16-bit skin impedance and electrodermal activity (EDA) front-end in 56-WLCSP for custom PCBA (must be isolated/time-multiplexed from EEG; DigiKey 505-AD5940BCBZ-RL7CT-ND).",
+   "price": 15,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "505-AD5940BCBZ-RL7CT-ND",
+     "mpn": "AD5940BCBZ-RL7",
+     "url": "https://www.digikey.com/en/products/detail/analog-devices-inc/AD5940BCBZ-RL7/9996946",
+     "price": 15.21,
+     "stock": false,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "fnirs-adpd4100": {
+   "name": "Analog Devices ADPD4100BCBZR7 Multimodal Optical AFE (fNIRS)",
+   "what": "SPI multimodal optical front-end in WLCSP for experimental dual-wavelength fNIRS with external emitters and photodiodes (DigiKey 505-ADPD4100BCBZR7CT-ND).",
+   "price": 20,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "505-ADPD4100BCBZR7CT-ND",
+     "mpn": "ADPD4100BCBZR7",
+     "url": "https://www.digikey.com/en/products/detail/analog-devices-inc/ADPD4100BCBZR7/13146544",
+     "price": 20.08,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "fnirs-optics-kit": {
+   "name": "Experimental fNIRS Dual-Wavelength Emitters & Photodiodes (2x 765 nm, 2x 850 nm, 4x SFH 2704)",
+   "what": "Candidate optical emitters (Marktech MTE2077N1-R 765 nm, MTE8600C2 850 nm) and OSRAM SFH 2704 photodiodes for experimental fNIRS bench validation; requires IEC 62471 optical safety review.",
+   "price": 24,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "1125-1226-ND",
+     "mpn": "MTE2077N1-R",
+     "qty": 2,
+     "url": "https://www.digikey.com/en/products/filter?keywords=1125-1226-ND",
+     "price": 6.96,
+     "stock": true,
+     "checked": "2026-12-10"
+    },
+    {
+     "shop": "DigiKey",
+     "part": "1125-MTE8600C2-ND",
+     "mpn": "MTE8600C2",
+     "qty": 2,
+     "url": "https://www.digikey.com/en/products/filter?keywords=1125-MTE8600C2-ND",
+     "price": 13.22,
+     "stock": true,
+     "checked": "2026-12-10"
+    },
+    {
+     "shop": "DigiKey",
+     "part": "475-SFH2704CT-ND",
+     "mpn": "SFH 2704",
+     "qty": 4,
+     "url": "https://www.digikey.com/en/products/filter?keywords=475-SFH2704CT-ND",
+     "price": 3.92,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "eyetrack-ov9281-pair": {
+   "name": "2x Camemake OV9281 Monochrome Global-Shutter IR USB-UVC Camera (Binocular Eye-Tracking Dev)",
+   "what": "1280x800 monochrome global-shutter IR USB cameras for Raspberry Pi binocular eye-tracking R&D (38 mm dev board; DigiKey Marketplace 6223-CM_USB2_08-ND enforces MOQ 10 = $525.80 NCNR, so source Qty 2 individually at ~$52.58/ea).",
+   "price": 105,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "6223-CM_USB2_08-ND",
+     "mpn": "CM_USB2_08",
+     "qty": 2,
+     "url": "https://www.digikey.com/en/products/detail/camemake/CM-USB2-08/26824572",
+     "price": 105.16,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "xiao-nrf52840": {
+   "name": "Seeed Studio XIAO nRF52840 (Dedicated Low-Power BLE Neural MCU)",
+   "what": "Dedicated ultra-low-power BLE microcontroller for standalone OpenGlasses Neuro biosignal acquisition, decoupled from the OpenGlasses ESP32-S3 display/audio core (DigiKey 1597-102010448-ND).",
+   "price": 10,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "1597-102010448-ND",
+     "mpn": "102010448",
+     "url": "https://www.digikey.com/en/products/detail/seeed-technology-co-ltd/102010448/16652893",
+     "price": 10.38,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "ldo-tps7a20-kit": {
+   "name": "TI TPS7A20 Ultra-Low-Noise LDO Kit (2x 5.0V + 2x 3.3V, SOT-23-5)",
+   "what": "Low-noise analog/digital linear regulators (296-TPS7A2050PDBVRCT-ND x2 + 296-TPS7A2033PDBVRCT-ND x2). NOTE: 5.0V LDO requires an upstream boost/split-rail stage above 5.2V (cannot be fed directly by a 1S LiPo).",
+   "price": 1,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "296-TPS7A2050PDBVRCT-ND",
+     "mpn": "TPS7A2050PDBVR",
+     "qty": 2,
+     "url": "https://www.digikey.com/en/products/filter?keywords=296-TPS7A2050PDBVRCT-ND",
+     "price": 0.7,
+     "stock": false,
+     "checked": "2026-12-10"
+    },
+    {
+     "shop": "DigiKey",
+     "part": "296-TPS7A2033PDBVRCT-ND",
+     "mpn": "TPS7A2033PDBVR",
+     "qty": 2,
+     "url": "https://www.digikey.com/en/products/filter?keywords=296-TPS7A2033PDBVRCT-ND",
+     "price": 0.7,
+     "stock": false,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "eval-neuro-pro-kit": {
+   "name": "HearAura Neuro Pro Bench Evaluation Kit Suite (5 Official Dev Boards)",
+   "what": "Optional bench-only evaluation kits for custom PCB bring-up against phantoms/signal generators (NOT human-safe wearables): ADS1299EEGFE-PDK ($264.01), MAXM86161EVSYS# ($264.66), EVAL-ADPD4100-ARDZ ($70.54), EVAL-AD5940BIOZ ($499.46), SparkFun BNO086 Qwiic ($38.35).",
+   "price": 1137,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "296-34948-ND",
+     "mpn": "ADS1299EEGFE-PDK",
+     "url": "https://www.digikey.com/en/products/filter?keywords=296-34948-ND",
+     "price": 264.01,
+     "stock": true,
+     "checked": "2026-12-10"
+    },
+    {
+     "shop": "DigiKey",
+     "part": "MAXM86161EVSYS#-ND",
+     "mpn": "MAXM86161EVSYS#",
+     "url": "https://www.digikey.com/en/products/filter?keywords=MAXM86161EVSYS%23",
+     "price": 264.66,
+     "stock": true,
+     "checked": "2026-12-10"
+    },
+    {
+     "shop": "DigiKey",
+     "part": "505-EVAL-ADPD4100-ARDZ-ND",
+     "mpn": "EVAL-ADPD4100-ARDZ",
+     "url": "https://www.digikey.com/en/products/filter?keywords=505-EVAL-ADPD4100-ARDZ-ND",
+     "price": 70.54,
+     "stock": false,
+     "checked": "2026-12-10"
+    },
+    {
+     "shop": "DigiKey",
+     "part": "505-EVAL-AD5940BIOZ-ND",
+     "mpn": "EVAL-AD5940BIOZ",
+     "url": "https://www.digikey.com/en/products/filter?keywords=505-EVAL-AD5940BIOZ-ND",
+     "price": 499.46,
+     "stock": true,
+     "checked": "2026-12-10"
+    },
+    {
+     "shop": "DigiKey",
+     "part": "1568-22857-ND",
+     "mpn": "22857",
+     "url": "https://www.digikey.com/en/products/filter?keywords=1568-22857-ND",
+     "price": 38.35,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
   }
  },
  "recipes": [
@@ -1092,6 +1323,38 @@
    "works_with": [
     "HearAura on iPhone"
    ]
+  },
+  {
+   "id": "hearaura-neuro-pro",
+   "name": "HearAura Neuro Pro (16-Ch ADS1299 High-End R&D Biosignal Module)",
+   "summary": "Standalone wireless 16-channel 24-bit biopotential acquisition module (2x TI ADS1299IPAG) with XIAO nRF52840 BLE, bilateral MAXM86161 PPG, CEVA BNO086 IMU, AD5940 bioimpedance/EDA, experimental dual-wavelength ADPD4100 fNIRS, and binocular OV9281 IR eye tracking for custom 4-layer PCB R&D.",
+   "status": "idea",
+   "by": "HearAura",
+   "soldering": "yes",
+   "gives": [
+    "head-direction"
+   ],
+   "parts": [
+    "afe-ads1299-dual",
+    "ppg-maxm86161-pair",
+    "imu-bno086-ic",
+    "eda-ad5940",
+    "fnirs-adpd4100",
+    "fnirs-optics-kit",
+    "eyetrack-ov9281-pair",
+    "xiao-nrf52840",
+    "electrode-pads-agcl",
+    "ldo-tps7a20-kit"
+   ],
+   "optional": [
+    "eval-neuro-pro-kit",
+    "eeg-ironbci-ceegrid"
+   ],
+   "lessons": [
+    "parts"
+   ],
+   "notes": "Custom-PCB sensor selection and procurement BOM (live DigiKey List https://www.digikey.com/en/mylists/list/R08CWGIT2X: $343.49 Core excl. MOQ-10 OV9281 camera + $1,137.02 optional 5 bench eval kits = $1,480.51 combined). NOT a breadboard or manufacturing-ready PCB BOM: MAXM86161, AD5940, and ADPD4100 are WLCSP/OLGA fine-pitch packages requiring custom 4-layer PCBA. CRITICAL ENGINEERING & SAFETY NOTES: (1) ADS1299 requires >=4.75V AVDD-AVSS, so a 1S LiPo cannot feed TPS7A2050 directly without a low-noise boost or bipolar +/-2.5V stage; (2) Strictly isolated battery power only whenever electrodes contact skin (ADS1299EEGFE-PDK is bench-only for phantoms/signal generators, never human-wearable); (3) Isolate/time-multiplex AD5940 EDA excitation from EEG channels; (4) Validate near-eye IR illumination and fNIRS emitters to IEC 62471; (5) Non-medical research hardware at 0 PL/SIL. See docs/HEARAURA-NEURO-PRO-BOM.md and docs/PINOUTS.md Section 9.",
+   "builds": []
   },
   {
    "id": "homemade-strip",

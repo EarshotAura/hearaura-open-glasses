@@ -211,4 +211,18 @@ Isolating all 8 I2C boards behind `PCA9548A` prevents `10 kOhm` pull-up overload
 - **Universal Wheelchair Switch Jack (`CP1-3523N-ND`):** Wire jack **Tip** to `AW9523 P2` (internal pull-up enabled) and **Sleeve** to `GND`. Any standard `3.5 mm` mono assistive switch (Ablenet Jelly Bean, Spec Switch, Buddy Button, headrest/chin switch) works immediately with zero adapters.
 - **8-Channel EEG Expansion (HearAura Neuro BLE):** Do not sample scalp EEG with ESP32's internal ADC. To scale beyond 1-ch EOG/alpha-EEG + 1-ch EMG into full 8-channel around-ear Auditory Attention Decoding (AAD), keep this exact glasses rig and pair a battery-powered wireless **PiEEG IronBCI (`TI ADS1299` 8-ch 24-bit 250 Hz BLE, `$420`) + Open-cEEGrid flexible around-ear arrays (`~$100 to $200`)** over the OpenGlasses Neuro BLE biosignal service.
 
+---
+
+## 9. HearAura Neuro Pro: Standalone 16-Ch `ADS1299` Wireless PCB Architecture
+
+For the custom 4-layer PCB high-end R&D module ([`recipes/hearaura-neuro-pro/recipe.json`](../recipes/hearaura-neuro-pro/recipe.json), full live-verified 18-line DigiKey BOM in [`HEARAURA-NEURO-PRO-BOM.md`](HEARAURA-NEURO-PRO-BOM.md)), neural acquisition runs on a dedicated **Seeed XIAO `nRF52840`** (`1597-102010448-ND`) decoupled from the OpenGlasses `ESP32-S3` display/audio core:
+
+| Bus / Domain | Connected ICs | Architecture Notes |
+|---|---|---|
+| **High-Speed SPI Bus (`nRF52840 SPIM`)** | `2x ADS1299IPAG` (daisy-chained or dual `CS`) + `ADPD4100` (fNIRS) + `AD5940` (EDA) | Share master `CLK` (`2.048 MHz`) and `START` pin between both `ADS1299` chips for phase-locked 16-channel `500 to 1,000 SPS` sampling; wire `ADS1299 #1 DRDY` to MCU interrupt |
+| **Low-Speed I2C Bus (`nRF52840 TWIM`)** | `CEVA BNO086` (`0x4A`) + `2x MAXM86161` PPG (via I2C mux / separate bus since fixed `0x62` address) | Synchronizes head motion artifact rejection with bilateral around-ear PPG |
+| **USB-UVC Host Transport (Separate)** | `2x Camemake OV9281` IR global-shutter cameras | Connects directly to Raspberry Pi / host USB (never routed through `nRF52840` BLE) |
+| **Partitioned Analog / Digital Power Tree** | Upstream `3.7V -> 5.5V` low-noise boost (or bipolar `+/-2.5V` split rail) -> `2x TPS7A2050` (`5.0V` AVDD) + `2x TPS7A2033` (`3.3V` DVDD/IO) | `ADS1299` requires `AVDD - AVSS >= 4.75V`; never feed `TPS7A2050` directly from a 1S LiPo; isolate/time-multiplex `AD5940` excitation from `ADS1299` EEG inputs; strictly battery-only isolated operation whenever electrodes contact skin |
+
+
 

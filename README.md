@@ -38,6 +38,7 @@ recipe merged here shows up there.
 | [Single-color XR glasses (Higher-End Pro 360)](recipes/single-color-xr-pro/recipe.json) | Flagship DigiKey monochrome green XR rig (1.12" 128x128 OLED, Sense camera, 4x ICS-43434 360-deg DOA, haptics, fuel gauge, tap) | designed |
 | [Multi-color RGB OLED XR glasses](recipes/multi-color-xr-rgb/recipe.json) | Full-color self-emissive 1.27" 128x96 RGB OLED (zero LCD backlight glow), BNO085, stereo ICS-43434, AW9523 GPIO expander, haptics, fuel gauge, tap | designed |
 | [Wheelchair Multimodal Assistive & Neuro XR Glasses](recipes/assistive-neuro-xr-wheelchair/recipe.json) | Penultimate non-invasive AAC & neuro-intent rig: RGB OLED + 7 modalities (head aim, dual optical blink/lux, sip-and-puff, EOG/alpha-EEG w/ lead-off detect, jaw/brow EMG, 3.5 mm wheelchair switch jack, stereo mics, local AAC voice speaker, silent haptics, 1200 mAh isolated LiPo) | designed |
+| [HearAura Neuro Pro (16-Ch ADS1299 R&D Module)](recipes/hearaura-neuro-pro/recipe.json) | Standalone wireless custom-PCB neural R&D platform: 2x TI ADS1299 (16-ch 24-bit EEG/EOG/EMG), XIAO nRF52840 BLE, bilateral MAXM86161 PPG, BNO086 IMU, AD5940 EDA, experimental ADPD4100 fNIRS, binocular OV9281 IR eye tracking | idea |
 
 "Designed" means written down and not yet built by anyone. If you build
 one, tell us: that is the most useful thing you can add.
@@ -52,7 +53,8 @@ one, tell us: that is the most useful thing you can add.
 | `docs/PROTOCOL.md` | The Bluetooth link between the glasses and HearAura |
 | `docs/DESIGN-NOTES.md` | Why the parts were chosen, wiring, and what "3D" honestly means |
 | `docs/PINOUTS.md` | Master XIAO ESP32-S3 pinout, zero-conflict I2C address map, stereo/quad I2S mic straps, safe LiPo power tree, touch & haptics |
-| `docs/SINGLE-COLOR-XR-BUILD-GUIDES.md` | Tiered DigiKey single-color (`#5CFF9D`) XR glasses guides, display/optics variants, and copy-paste DigiKey Fast Add CSVs |
+| `docs/SINGLE-COLOR-XR-BUILD-GUIDES.md` | Tiered DigiKey single-color (`#5CFF9D`), multi-color RGB OLED, and wheelchair multimodal XR glasses guides with DigiKey Fast Add CSVs |
+| `docs/HEARAURA-NEURO-PRO-BOM.md` | High-end 16-channel `2x ADS1299` HearAura Neuro Pro R&D DigiKey BOM (18 lines: 13 core + 5 eval kits), montage allocation, and electrical/optical safety notes |
 | `tests/test_doa.c` | Runs the direction sums on simulated sound |
 | `hosts/` | Apps that can drive the glasses, and a small example for a laptop |
 | `scripts/check.py` | Checks every recipe and rebuilds `recipes/index.json` |

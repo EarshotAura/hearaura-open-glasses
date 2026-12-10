@@ -1,0 +1,32 @@
+{
+ "id": "hearaura-neuro-pro",
+ "name": "HearAura Neuro Pro (16-Ch ADS1299 High-End R&D Biosignal Module)",
+ "summary": "Standalone wireless 16-channel 24-bit biopotential acquisition module (2x TI ADS1299IPAG) with XIAO nRF52840 BLE, bilateral MAXM86161 PPG, CEVA BNO086 IMU, AD5940 bioimpedance/EDA, experimental dual-wavelength ADPD4100 fNIRS, and binocular OV9281 IR eye tracking for custom 4-layer PCB R&D.",
+ "status": "idea",
+ "by": "HearAura",
+ "soldering": "yes",
+ "gives": [
+  "head-direction"
+ ],
+ "parts": [
+  "afe-ads1299-dual",
+  "ppg-maxm86161-pair",
+  "imu-bno086-ic",
+  "eda-ad5940",
+  "fnirs-adpd4100",
+  "fnirs-optics-kit",
+  "eyetrack-ov9281-pair",
+  "xiao-nrf52840",
+  "electrode-pads-agcl",
+  "ldo-tps7a20-kit"
+ ],
+ "optional": [
+  "eval-neuro-pro-kit",
+  "eeg-ironbci-ceegrid"
+ ],
+ "lessons": [
+  "parts"
+ ],
+ "notes": "Custom-PCB sensor selection and procurement BOM (live DigiKey List https://www.digikey.com/en/mylists/list/R08CWGIT2X: $343.49 Core excl. MOQ-10 OV9281 camera + $1,137.02 optional 5 bench eval kits = $1,480.51 combined). NOT a breadboard or manufacturing-ready PCB BOM: MAXM86161, AD5940, and ADPD4100 are WLCSP/OLGA fine-pitch packages requiring custom 4-layer PCBA. CRITICAL ENGINEERING & SAFETY NOTES: (1) ADS1299 requires >=4.75V AVDD-AVSS, so a 1S LiPo cannot feed TPS7A2050 directly without a low-noise boost or bipolar +/-2.5V stage; (2) Strictly isolated battery power only whenever electrodes contact skin (ADS1299EEGFE-PDK is bench-only for phantoms/signal generators, never human-wearable); (3) Isolate/time-multiplex AD5940 EDA excitation from EEG channels; (4) Validate near-eye IR illumination and fNIRS emitters to IEC 62471; (5) Non-medical research hardware at 0 PL/SIL. See docs/HEARAURA-NEURO-PRO-BOM.md and docs/PINOUTS.md Section 9.",
+ "builds": []
+}
