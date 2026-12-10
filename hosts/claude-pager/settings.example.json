@@ -1,0 +1,19 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {"hooks": [{"type": "command", "command": "python3 /ABSOLUTE/PATH/TO/hearaura-open-glasses/hosts/claude-pager/guard-hook.py", "timeout": 10, "onFailure": "block"}]}
+    ],
+    "PermissionRequest": [
+      {"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 /ABSOLUTE/PATH/TO/hearaura-open-glasses/hosts/claude-pager/pager-hook.py", "timeout": 150}]}
+    ],
+    "Notification": [
+      {"hooks": [{"type": "command", "command": "python3 /ABSOLUTE/PATH/TO/hearaura-open-glasses/hosts/claude-pager/notify-hook.py", "timeout": 5}]}
+    ],
+    "Stop": [
+      {"hooks": [{"type": "command", "command": "python3 /ABSOLUTE/PATH/TO/hearaura-open-glasses/hosts/claude-pager/notify-hook.py", "timeout": 5}]}
+    ],
+    "PostToolUseFailure": [
+      {"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 /ABSOLUTE/PATH/TO/hearaura-open-glasses/hosts/claude-pager/notify-hook.py", "timeout": 5}]}
+    ]
+  }
+}

@@ -413,6 +413,10 @@ through the gesture detector. `tests/test_agent_host.py` covers the
 agent-host daemon (`hosts/agent-host/`): the 127.0.0.1:8773 bind, the FIFO
 long-poll queue, approval timing, stale sensors, TTL and old prompt ids, and
 HOLD only during a robot move in flight (stub hold sink, no gate).
+`tests/test_claude_pager.py` covers the Claude Code hooks
+(`hosts/claude-pager/`): the exact hook JSON, gate-admin requests denied
+even when the wearer nods, no decision when the glasses are not live, and
+deny for any error once a prompt is sent.
 `sh tests/run_all.sh` runs every suite (C, node and
 Python, stdlib only) and must report 0 failures.
 The caption and sensor byte formats are pinned by unit tests in the HearAura
