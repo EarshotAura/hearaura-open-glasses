@@ -1,0 +1,55 @@
+{
+ "id": "workplace-firefighter-thermal-visor",
+ "name": "Firefighter / Search-and-Rescue Thermal Vision & Hazmat Visor (R&D Demo)",
+ "summary": "Showcase R&D helmet visor pairing a live 32x24 MLX90640 Far-IR thermal camera overlay on an RGB OLED with photoacoustic CO2, VOC/barometric floor-altitude, +/-200g man-down impact, and 915 MHz LoRa telemetry to scout robots (Unitree Go2 / Spot / rescue UGVs). NON-NFPA TRAINING DEMO ONLY.",
+ "status": "designed",
+ "by": "HearAura",
+ "soldering": "some",
+ "gives": [
+  "captions",
+  "see-through",
+  "head-direction",
+  "voice-direction",
+  "distance"
+ ],
+ "parts": [
+  "xiao-plain",
+  "oled-127-rgb-ssd1351",
+  "bno085",
+  "mux-pca9548a",
+  "gpio-aw9523",
+  "thermal-mlx90640",
+  "gas-scd41-co2",
+  "env-bme688-voc",
+  "accel-adxl375-200g",
+  "lora-rfm95w-915",
+  "mics-ics43434-pair",
+  "switch-jack-35mm",
+  "haptic-drv2605l",
+  "haptic-motor",
+  "lipo-1200-protected",
+  "fuel-gauge-max17048",
+  "jst-ph-pigtail",
+  "jst-ph-breakout",
+  "stemma-cables-kit",
+  "silicone-ribbon-30awg",
+  "optics-lab-edmund",
+  "mirror"
+ ],
+ "optional": [
+  "tof-vl53l5cx-8x8",
+  "uwb-dwm3000evb"
+ ],
+ "lessons": [
+  "parts",
+  "wake",
+  "screen",
+  "cord",
+  "float",
+  "look",
+  "ears",
+  "wear"
+ ],
+ "notes": "CRITICAL LIFE-SAFETY DISCLAIMER: Non-certified R&D and robotics training-demonstration visor ONLY (~$335.24 DigiKey electronics). NOT NFPA 1971, NFPA 1982, NIOSH SCBA, UL 913, or ATEX intrinsically safe. Standard LiPo batteries, 3D-printed housings, and hobby CO2/VOC/thermal sensors must NEVER enter live fires, IDLH smoke, or explosive atmospheres, and must never replace certified thermal imaging cameras (TICs), 4-gas meters, or PASS devices. All robot companion links remain 0 PL/SIL. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+ "builds": []
+}

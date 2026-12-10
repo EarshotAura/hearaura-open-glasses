@@ -1,0 +1,55 @@
+{
+ "id": "workplace-cnc-machinery-cobot",
+ "name": "CNC Machine Shop & Cobot Tending-Cell Safety-Glasses HUD",
+ "summary": "Clip-on shop-floor safety-eyewear HUD built for Graft Robotics CNC tending cells (Haas VF-2, Tormach, Robodrill): live 8x8 IR thermal spindle/billet hotspot readout, coolant-mist/VOC air monitor, 4 m ToF clearance, 120 dB stereo mics, glove-friendly 3.5 mm pendant switch jack, and silent haptics.",
+ "status": "designed",
+ "by": "HearAura",
+ "soldering": "some",
+ "gives": [
+  "captions",
+  "see-through",
+  "head-direction",
+  "voice-direction",
+  "distance"
+ ],
+ "parts": [
+  "xiao-plain",
+  "oled-127-rgb-ssd1351",
+  "bno085",
+  "mux-pca9548a",
+  "gpio-aw9523",
+  "thermal-amg8833",
+  "env-bme688-voc",
+  "tof-vl53l1x",
+  "mics-ics43434-pair",
+  "switch-jack-35mm",
+  "touch-at42qt1010",
+  "haptic-drv2605l",
+  "haptic-motor",
+  "lipo-1200-protected",
+  "fuel-gauge-max17048",
+  "jst-ph-pigtail",
+  "jst-ph-breakout",
+  "stemma-cables-kit",
+  "silicone-ribbon-30awg",
+  "optics-lab-edmund",
+  "mirror"
+ ],
+ "optional": [
+  "thermal-mlx90640",
+  "uwb-dwm3000evb",
+  "oled-112-sh1107"
+ ],
+ "lessons": [
+  "parts",
+  "wake",
+  "screen",
+  "cord",
+  "float",
+  "look",
+  "ears",
+  "wear"
+ ],
+ "notes": "CNC and cobot cell operator HUD (~$224.29 DigiKey electronics; +$30.00 with MLX90640 32x24 thermal camera upgrade). Clips non-invasively onto ANSI Z87.1 safety glasses without obstructing impact coverage. Shows live signed ROBOT.md trust tier, swept-path previews, and thermal hotspot readouts at 0 PL/SIL; never defeat machine door interlocks, light curtains, or hardwired ISO 13850 E-stops. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+ "builds": []
+}

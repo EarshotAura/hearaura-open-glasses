@@ -1,0 +1,57 @@
+{
+ "id": "workplace-field-ag-lora-gnss",
+ "name": "Off-Grid Field, Agriculture & Rover/Drone Commander Helmet",
+ "summary": "Sun-brim outdoor field helmet visor for autonomous tractors, orchard rovers, and inspection drones: PA1010D GNSS GPS geofence HUD, 915 MHz LoRa multi-km command relay, 4 m laser waypoint tagger, BME688 spray-drift weather/baro, 120k lux outdoor auto-contrast, glove switch jack, and haptics.",
+ "status": "designed",
+ "by": "HearAura",
+ "soldering": "some",
+ "gives": [
+  "captions",
+  "see-through",
+  "head-direction",
+  "voice-direction",
+  "distance"
+ ],
+ "parts": [
+  "xiao-plain",
+  "oled-127-rgb-ssd1351",
+  "bno085",
+  "mux-pca9548a",
+  "gpio-aw9523",
+  "gnss-pa1010d",
+  "lora-rfm95w-915",
+  "tof-vl53l1x",
+  "env-bme688-voc",
+  "lux-veml7700-sun",
+  "mics-ics43434-pair",
+  "switch-jack-35mm",
+  "haptic-drv2605l",
+  "haptic-motor",
+  "lipo-1200-protected",
+  "fuel-gauge-max17048",
+  "jst-ph-pigtail",
+  "jst-ph-breakout",
+  "stemma-cables-kit",
+  "silicone-ribbon-30awg",
+  "optics-lab-edmund",
+  "mirror"
+ ],
+ "optional": [
+  "gnss-sam-m10q",
+  "oled-112-sh1107",
+  "green-filter-gel",
+  "thermal-mlx90640"
+ ],
+ "lessons": [
+  "parts",
+  "wake",
+  "screen",
+  "cord",
+  "float",
+  "look",
+  "ears",
+  "wear"
+ ],
+ "notes": "Off-grid agricultural, forestry, and utility field-robotics helmet (~$228.24 DigiKey electronics; +$21.55 with SAM-M10Q quad-constellation GNSS upgrade). Point your helmet to geo-tag waypoints (BNO085 + PA1010D + VL53L1X) and beam confirmations or 0 PL/SIL software_hold commands over 915 MHz LoRa with zero cellular coverage; never replaces hardwired ISO 13850 / ISOBUS hardware stop systems or FAA Part 107 visual-line-of-sight pilot controls. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+ "builds": []
+}

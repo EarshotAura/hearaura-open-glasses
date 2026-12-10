@@ -224,5 +224,32 @@ For the custom 4-layer PCB high-end R&D module ([`recipes/hearaura-neuro-pro/rec
 | **USB-UVC Host Transport (Separate)** | `2x Camemake OV9281` IR global-shutter cameras | Connects directly to Raspberry Pi / host USB (never routed through `nRF52840` BLE) |
 | **Partitioned Analog / Digital Power Tree** | Upstream `3.7V -> 5.5V` low-noise boost (or bipolar `+/-2.5V` split rail) -> `2x TPS7A2050` (`5.0V` AVDD) + `2x TPS7A2033` (`3.3V` DVDD/IO) | `ADS1299` requires `AVDD - AVSS >= 4.75V`; never feed `TPS7A2050` directly from a 1S LiPo; isolate/time-multiplex `AD5940` excitation from `ADS1299` EEG inputs; strictly battery-only isolated operation whenever electrodes contact skin |
 
+---
+
+## 10. Workplace & Helmet Industrial Variants (Shared SPI `RFM95W` LoRa / `DWM3000` UWB + `PCA9548A`)
+
+All five workplace and helmet showcase recipes ([`WORKPLACE-ROBOT-HELMET-BOMS.md`](WORKPLACE-ROBOT-HELMET-BOMS.md)) use the exact same zero-conflict `XIAO ESP32-S3` pinout so you can hot-swap STEMMA QT sensor cartridges (`MLX90640`, `AMG8833`, `VL53L1X`, `VL53L5CX`, `ADXL375`, `SCD41`, `BME688`, `SGP41`, `VEML7700`, `PA1010D` / `SAM-M10Q`) without re-wiring the main helmet harness:
+
+| XIAO Pin | GPIO | Shared Industrial Helmet Role | Notes |
+|---|---|---|---|
+| `D0` / `D1` / `D2` | `GPIO1` / `2` / `3` | Stereo I2S `BCLK` / `LRCLK` / `DIN` | `2x ICS-43434` (`120 dB SPL` AOP mics; Left `SEL -> GND`, Right `SEL -> 3V3`) |
+| `D3` | `GPIO4` | `OLED_DC` | Data/Command pin for `1.27"` `SSD1351` RGB OLED |
+| `D4` / `D5` | `GPIO5` / `GPIO6` | I2C STEMMA QT (`SDA` / `SCL`) -> `PCA9548A` (`0x70`) | Isolates pull-ups and address collisions (e.g., `VEML7700` `0x10` + `PA1010D` `0x10`, or dual `0x29` ToF sensors!) |
+| `D6` | `GPIO43` | `RADIO_CS` *(LoRa/UWB builds)* OR `MAX98357A DIN` *(speaker builds)* | Hardware Chip Select for `RFM95W` LoRa (`1528-1667-ND`) or `DWM3000EVB` UWB (`2312-DWM3000EVB-ND`); if combining BOTH UWB and `MAX98357A` (Warehouse build), move `DWM3000 CS` to `AW9523 P6` |
+| `D7` | `GPIO44` | `SPI_MISO` | Shared SPI read line for `RFM95W` LoRa / `DWM3000EVB` UWB *(native USB-C on `GPIO19/20` stays untouched)* |
+| `D8` / `D9` / `D10` | `GPIO7` / `8` / `9` | `SPI_SCK` / `OLED_CS` / `SPI_MOSI` | Shared hardware SPI bus (`20 MHz` RGB OLED + `8 MHz` LoRa/UWB, gated by separate `CS` pins) |
+| `AW9523 P0..P6` | I2C `0x58` (`PCA9548A Ch 6`) | `P0`=`OLED_RST`, `P1`=`RADIO_RST`, `P2`=`RADIO_INT/DIO0`, `P3`=`3.5 mm` glove switch (`CP1-3523N-ND`, active-LOW), `P4`=`AT42QT1010`, `P5`=`MAX98357A SD`, `P6`=aux `CS` | Leaves `P7-P15` free for helmet status LEDs or extra glove buttons |
+
+### `PCA9548A` (`0x70`) Industrial Sensor Channel Convention
+- `Ch 0`: `BNO085` (`0x4A`) - 9-DOF helmet heading & dead-reckoning
+- `Ch 1`: Thermal camera (`MLX90640` `0x33` or `AMG8833` `0x69`)
+- `Ch 2`: Rangefinder / 3D depth (`VL53L1X` `0x29` or `VL53L5CX` `0x29`)
+- `Ch 3`: Gas / environment (`BME688` `0x77` + `SCD41` `0x62` or `SGP41` `0x59`)
+- `Ch 4`: Outdoor light / GNSS (`VEML7700` `0x10` on `Ch 4`; `PA1010D` `0x10` or `SAM-M10Q` `0x42` on `Ch 5` alongside `DRV2605L` `0x5A` so `VEML7700` and `PA1010D` `0x10` never collide!)
+- `Ch 5`: `DRV2605L` (`0x5A`) + optional `PA1010D` (`0x10`) / `SAM-M10Q` (`0x42`)
+- `Ch 6`: `AW9523` (`0x58`) + optional `ADXL375` (`0x53`)
+- `Ch 7`: `MAX17048` (`0x36`) - rear-brim `1200 mAh` protected LiPo counterweight telemetry
+
+
 
 

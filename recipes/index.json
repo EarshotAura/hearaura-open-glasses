@@ -1205,6 +1205,214 @@
      "checked": "2026-12-10"
     }
    ]
+  },
+  "thermal-mlx90640": {
+   "name": "Adafruit MLX90640 32x24 Far-IR Thermal Camera Breakout (55-deg FOV, STEMMA QT)",
+   "what": "768-pixel non-contact thermal imaging array (-40 C to +300 C, I2C 0x33) that overlays live false-color heatmaps onto the RGB OLED for rescue demos and machinery inspection (DigiKey 1528-4407-ND).",
+   "price": 75,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "1528-4407-ND",
+     "mpn": "4407",
+     "url": "https://www.digikey.com/en/products/filter?keywords=1528-4407-ND",
+     "price": 74.95,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "thermal-amg8833": {
+   "name": "Adafruit AMG8833 Grid-EYE 8x8 IR Thermal Array Breakout (STEMMA QT)",
+   "what": "Compact 64-zone non-contact thermal hotspot sensor (0 to 80 C, I2C 0x69) for CNC spindles, hot billets, motor housings, and electrical panels (DigiKey 1528-2409-ND).",
+   "price": 45,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "1528-2409-ND",
+     "mpn": "3538",
+     "url": "https://www.digikey.com/en/products/filter?keywords=1528-2409-ND",
+     "price": 44.95,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "tof-vl53l1x": {
+   "name": "Adafruit VL53L1X Long-Range 4 m Laser Time-of-Flight Sensor (STEMMA QT)",
+   "what": "Class-1 940 nm laser distance sensor (30 to 4000 mm, I2C 0x29) for helmet-aimed clearance measurement and dropping spatial landmarks into Graft Robotics (DigiKey 1528-3967-ND).",
+   "price": 15,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "1528-3967-ND",
+     "mpn": "3967",
+     "url": "https://www.digikey.com/en/products/filter?keywords=1528-3967-ND",
+     "price": 14.95,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "tof-vl53l5cx-8x8": {
+   "name": "SparkFun VL53L5CX 8x8 64-Zone 3D Time-of-Flight Imager (Qwiic)",
+   "what": "Multi-zone 64-pixel 3D depth matrix (up to 4 m, I2C 0x29) for warehouse bin alignment and live obstacle clearance awareness around AMRs and cobots (DigiKey 1568-18642-ND).",
+   "price": 33,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "1568-18642-ND",
+     "mpn": "SEN-18642",
+     "url": "https://www.digikey.com/en/products/filter?keywords=1568-18642-ND",
+     "price": 32.5,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "accel-adxl375-200g": {
+   "name": "Adafruit ADXL375 +/-200g High-G Shock & Impact Accelerometer (STEMMA QT)",
+   "what": "High-g helmet impact and fall/man-down sensor (I2C 0x53) that flags shock events and broadcasts local 0 PL/SIL software_hold pauses to nearby robots (DigiKey 1528-5374-ND).",
+   "price": 32,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "1528-5374-ND",
+     "mpn": "5374",
+     "url": "https://www.digikey.com/en/products/filter?keywords=1528-5374-ND",
+     "price": 31.95,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "gas-scd41-co2": {
+   "name": "Adafruit SCD41 Photoacoustic True CO2 + Temp/RH Sensor (STEMMA QT)",
+   "what": "Compact photoacoustic CO2 sensor (400 to 5000 ppm, I2C 0x62) for confined-space and rescue-demo HUD telemetry; R&D indicator only, never a certified life-safety gas detector (DigiKey 1528-5190-ND).",
+   "price": 50,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "1528-5190-ND",
+     "mpn": "5190",
+     "url": "https://www.digikey.com/en/products/filter?keywords=1528-5190-ND",
+     "price": 49.95,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "env-bme688-voc": {
+   "name": "Adafruit BME688 VOC Gas, Pressure, Temp & Humidity Sensor (STEMMA QT)",
+   "what": "Environmental sensor (I2C 0x77) tracking coolant mist/VOC index, ambient heat, and barometric floor-elevation changes in multi-story interiors (DigiKey 1528-5046-ND).",
+   "price": 20,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "1528-5046-ND",
+     "mpn": "5046",
+     "url": "https://www.digikey.com/en/products/filter?keywords=1528-5046-ND",
+     "price": 19.95,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "gas-sgp41-nox-voc": {
+   "name": "Adafruit SGP41 VOC & NOx Air-Quality Index Sensor (STEMMA QT)",
+   "what": "Dual-channel VOC and nitrogen-oxide (diesel exhaust) air-quality sensor (I2C 0x59) for construction sites and heavy-machinery bays; non-certified R&D indicator only (DigiKey 1528-6455-ND).",
+   "price": 20,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "1528-6455-ND",
+     "mpn": "6455",
+     "url": "https://www.digikey.com/en/products/filter?keywords=1528-6455-ND",
+     "price": 19.95,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "lux-veml7700-sun": {
+   "name": "Adafruit VEML7700 0-120,000 Lux Outdoor Ambient Light Sensor (STEMMA QT)",
+   "what": "High-dynamic-range outdoor sunlight sensor (I2C 0x10) for automatic HUD brightness scaling from dim indoors to direct midday sun (DigiKey 1528-2891-ND).",
+   "price": 5,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "1528-2891-ND",
+     "mpn": "4162",
+     "url": "https://www.digikey.com/en/products/filter?keywords=1528-2891-ND",
+     "price": 4.95,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "lora-rfm95w-915": {
+   "name": "Adafruit RFM95W 915 MHz LoRa Radio Transceiver Breakout (SPI, MPN 3072)",
+   "what": "Long-range license-free 915 MHz LoRa transceiver for multi-kilometer job-site, rescue-demo, and agricultural rover/drone telemetry without Wi-Fi or cell service (DigiKey 1528-1667-ND).",
+   "price": 20,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "1528-1667-ND",
+     "mpn": "3072",
+     "url": "https://www.digikey.com/en/products/filter?keywords=1528-1667-ND",
+     "price": 19.95,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "gnss-pa1010d": {
+   "name": "Adafruit Mini GPS PA1010D GNSS Module (I2C/UART, STEMMA QT)",
+   "what": "Compact GPS/GLONASS/Galileo module with integrated ceramic antenna (I2C 0x10) for outdoor geofence HUDs and laser-tagged rover waypoints (DigiKey 1528-4415-ND).",
+   "price": 30,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "1528-4415-ND",
+     "mpn": "4415",
+     "url": "https://www.digikey.com/en/products/filter?keywords=1528-4415-ND",
+     "price": 29.95,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "gnss-sam-m10q": {
+   "name": "SparkFun u-blox SAM-M10Q GNSS Chip-Antenna Breakout (Qwiic)",
+   "what": "High-sensitivity quad-constellation u-blox M10 GNSS upgrade for faster outdoor lock and lower drift when commanding field rovers and drones (DigiKey 1568-21834-ND).",
+   "price": 52,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "1568-21834-ND",
+     "mpn": "GPS-21834",
+     "url": "https://www.digikey.com/en/products/filter?keywords=1568-21834-ND",
+     "price": 51.5,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "uwb-dwm3000evb": {
+   "name": "Qorvo DWM3000EVB Ultra-Wideband (UWB) Ranging Transceiver Shield (SPI)",
+   "what": "6.5/8 GHz UWB ranging module for sub-10 cm peer-to-peer distance tracking against warehouse AMRs, forklifts, and cobot cells; 0 PL/SIL visual awareness only (DigiKey 2312-DWM3000EVB-ND).",
+   "price": 30,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "2312-DWM3000EVB-ND",
+     "mpn": "DWM3000EVB",
+     "url": "https://www.digikey.com/en/products/filter?keywords=2312-DWM3000EVB-ND",
+     "price": 29.5,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
   }
  },
  "recipes": [
@@ -1879,6 +2087,285 @@
    "works_with": [
     "HearAura on iPhone"
    ],
+   "builds": []
+  },
+  {
+   "id": "workplace-cnc-machinery-cobot",
+   "name": "CNC Machine Shop & Cobot Tending-Cell Safety-Glasses HUD",
+   "summary": "Clip-on shop-floor safety-eyewear HUD built for Graft Robotics CNC tending cells (Haas VF-2, Tormach, Robodrill): live 8x8 IR thermal spindle/billet hotspot readout, coolant-mist/VOC air monitor, 4 m ToF clearance, 120 dB stereo mics, glove-friendly 3.5 mm pendant switch jack, and silent haptics.",
+   "status": "designed",
+   "by": "HearAura",
+   "soldering": "some",
+   "gives": [
+    "captions",
+    "see-through",
+    "head-direction",
+    "voice-direction",
+    "distance"
+   ],
+   "parts": [
+    "xiao-plain",
+    "oled-127-rgb-ssd1351",
+    "bno085",
+    "mux-pca9548a",
+    "gpio-aw9523",
+    "thermal-amg8833",
+    "env-bme688-voc",
+    "tof-vl53l1x",
+    "mics-ics43434-pair",
+    "switch-jack-35mm",
+    "touch-at42qt1010",
+    "haptic-drv2605l",
+    "haptic-motor",
+    "lipo-1200-protected",
+    "fuel-gauge-max17048",
+    "jst-ph-pigtail",
+    "jst-ph-breakout",
+    "stemma-cables-kit",
+    "silicone-ribbon-30awg",
+    "optics-lab-edmund",
+    "mirror"
+   ],
+   "optional": [
+    "thermal-mlx90640",
+    "uwb-dwm3000evb",
+    "oled-112-sh1107"
+   ],
+   "lessons": [
+    "parts",
+    "wake",
+    "screen",
+    "cord",
+    "float",
+    "look",
+    "ears",
+    "wear"
+   ],
+   "notes": "CNC and cobot cell operator HUD (~$224.29 DigiKey electronics; +$30.00 with MLX90640 32x24 thermal camera upgrade). Clips non-invasively onto ANSI Z87.1 safety glasses without obstructing impact coverage. Shows live signed ROBOT.md trust tier, swept-path previews, and thermal hotspot readouts at 0 PL/SIL; never defeat machine door interlocks, light curtains, or hardwired ISO 13850 E-stops. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+   "builds": []
+  },
+  {
+   "id": "workplace-construction-hardhat",
+   "name": "Construction Hard-Hat Spatial HUD & Heavy-Equipment Spotter",
+   "summary": "Non-invasive clip-on hard-hat XR visor combining RGB OLED captions, 4 m laser ToF landmark ranging, +/-200g impact/fall telemetry, diesel NOx/VOC awareness, 120k lux outdoor auto-brightness, 915 MHz LoRa job-site robot link, high-SPL stereo mics, and haptics felt through earmuffs.",
+   "status": "designed",
+   "by": "HearAura",
+   "soldering": "some",
+   "gives": [
+    "captions",
+    "see-through",
+    "head-direction",
+    "voice-direction",
+    "distance"
+   ],
+   "parts": [
+    "xiao-plain",
+    "oled-127-rgb-ssd1351",
+    "bno085",
+    "mux-pca9548a",
+    "gpio-aw9523",
+    "tof-vl53l1x",
+    "accel-adxl375-200g",
+    "gas-sgp41-nox-voc",
+    "lux-veml7700-sun",
+    "lora-rfm95w-915",
+    "mics-ics43434-pair",
+    "switch-jack-35mm",
+    "haptic-drv2605l",
+    "haptic-motor",
+    "lipo-1200-protected",
+    "fuel-gauge-max17048",
+    "jst-ph-pigtail",
+    "jst-ph-breakout",
+    "stemma-cables-kit",
+    "silicone-ribbon-30awg",
+    "optics-lab-edmund",
+    "mirror"
+   ],
+   "optional": [
+    "oled-112-sh1107",
+    "green-filter-gel",
+    "uwb-dwm3000evb",
+    "gnss-pa1010d"
+   ],
+   "lessons": [
+    "parts",
+    "wake",
+    "screen",
+    "cord",
+    "float",
+    "look",
+    "ears",
+    "wear"
+   ],
+   "notes": "Construction job-site hard-hat visor (~$230.24 DigiKey electronics). Mount exclusively via non-invasive external brim/accessory-slot clips (NEVER drill, heat, or apply solvents to an ANSI Z89.1 / EN 397 hard-hat shell). All HUD alerts, LoRa robot links, gas indicators, and ADXL375 impact-triggered software_hold broadcasts carry 0 PL/SIL and never replace certified PPE, site spotters, or hardwired ISO 13850 E-stops. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+   "builds": []
+  },
+  {
+   "id": "workplace-field-ag-lora-gnss",
+   "name": "Off-Grid Field, Agriculture & Rover/Drone Commander Helmet",
+   "summary": "Sun-brim outdoor field helmet visor for autonomous tractors, orchard rovers, and inspection drones: PA1010D GNSS GPS geofence HUD, 915 MHz LoRa multi-km command relay, 4 m laser waypoint tagger, BME688 spray-drift weather/baro, 120k lux outdoor auto-contrast, glove switch jack, and haptics.",
+   "status": "designed",
+   "by": "HearAura",
+   "soldering": "some",
+   "gives": [
+    "captions",
+    "see-through",
+    "head-direction",
+    "voice-direction",
+    "distance"
+   ],
+   "parts": [
+    "xiao-plain",
+    "oled-127-rgb-ssd1351",
+    "bno085",
+    "mux-pca9548a",
+    "gpio-aw9523",
+    "gnss-pa1010d",
+    "lora-rfm95w-915",
+    "tof-vl53l1x",
+    "env-bme688-voc",
+    "lux-veml7700-sun",
+    "mics-ics43434-pair",
+    "switch-jack-35mm",
+    "haptic-drv2605l",
+    "haptic-motor",
+    "lipo-1200-protected",
+    "fuel-gauge-max17048",
+    "jst-ph-pigtail",
+    "jst-ph-breakout",
+    "stemma-cables-kit",
+    "silicone-ribbon-30awg",
+    "optics-lab-edmund",
+    "mirror"
+   ],
+   "optional": [
+    "gnss-sam-m10q",
+    "oled-112-sh1107",
+    "green-filter-gel",
+    "thermal-mlx90640"
+   ],
+   "lessons": [
+    "parts",
+    "wake",
+    "screen",
+    "cord",
+    "float",
+    "look",
+    "ears",
+    "wear"
+   ],
+   "notes": "Off-grid agricultural, forestry, and utility field-robotics helmet (~$228.24 DigiKey electronics; +$21.55 with SAM-M10Q quad-constellation GNSS upgrade). Point your helmet to geo-tag waypoints (BNO085 + PA1010D + VL53L1X) and beam confirmations or 0 PL/SIL software_hold commands over 915 MHz LoRa with zero cellular coverage; never replaces hardwired ISO 13850 / ISOBUS hardware stop systems or FAA Part 107 visual-line-of-sight pilot controls. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+   "builds": []
+  },
+  {
+   "id": "workplace-firefighter-thermal-visor",
+   "name": "Firefighter / Search-and-Rescue Thermal Vision & Hazmat Visor (R&D Demo)",
+   "summary": "Showcase R&D helmet visor pairing a live 32x24 MLX90640 Far-IR thermal camera overlay on an RGB OLED with photoacoustic CO2, VOC/barometric floor-altitude, +/-200g man-down impact, and 915 MHz LoRa telemetry to scout robots (Unitree Go2 / Spot / rescue UGVs). NON-NFPA TRAINING DEMO ONLY.",
+   "status": "designed",
+   "by": "HearAura",
+   "soldering": "some",
+   "gives": [
+    "captions",
+    "see-through",
+    "head-direction",
+    "voice-direction",
+    "distance"
+   ],
+   "parts": [
+    "xiao-plain",
+    "oled-127-rgb-ssd1351",
+    "bno085",
+    "mux-pca9548a",
+    "gpio-aw9523",
+    "thermal-mlx90640",
+    "gas-scd41-co2",
+    "env-bme688-voc",
+    "accel-adxl375-200g",
+    "lora-rfm95w-915",
+    "mics-ics43434-pair",
+    "switch-jack-35mm",
+    "haptic-drv2605l",
+    "haptic-motor",
+    "lipo-1200-protected",
+    "fuel-gauge-max17048",
+    "jst-ph-pigtail",
+    "jst-ph-breakout",
+    "stemma-cables-kit",
+    "silicone-ribbon-30awg",
+    "optics-lab-edmund",
+    "mirror"
+   ],
+   "optional": [
+    "tof-vl53l5cx-8x8",
+    "uwb-dwm3000evb"
+   ],
+   "lessons": [
+    "parts",
+    "wake",
+    "screen",
+    "cord",
+    "float",
+    "look",
+    "ears",
+    "wear"
+   ],
+   "notes": "CRITICAL LIFE-SAFETY DISCLAIMER: Non-certified R&D and robotics training-demonstration visor ONLY (~$335.24 DigiKey electronics). NOT NFPA 1971, NFPA 1982, NIOSH SCBA, UL 913, or ATEX intrinsically safe. Standard LiPo batteries, 3D-printed housings, and hobby CO2/VOC/thermal sensors must NEVER enter live fires, IDLH smoke, or explosive atmospheres, and must never replace certified thermal imaging cameras (TICs), 4-gas meters, or PASS devices. All robot companion links remain 0 PL/SIL. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+   "builds": []
+  },
+  {
+   "id": "workplace-warehouse-fleet-uwb",
+   "name": "Warehouse / Logistics & Multi-AMR Fleet Coordinator Visor",
+   "summary": "Hands-free bump-cap/headband visor for fulfillment floors and mobile robot fleets: 8x8 64-zone VL53L5CX 3D ToF depth array, Qorvo DWM3000 UWB sub-10 cm AMR/forklift ranging, XIAO Sense QR/bin camera, local AAC/voice speaker confirmations, stereo mics, and all-shift 1200 mAh LiPo.",
+   "status": "designed",
+   "by": "HearAura",
+   "soldering": "some",
+   "gives": [
+    "captions",
+    "see-through",
+    "head-direction",
+    "voice-direction",
+    "distance"
+   ],
+   "parts": [
+    "xiao-sense",
+    "oled-127-rgb-ssd1351",
+    "bno085",
+    "mux-pca9548a",
+    "gpio-aw9523",
+    "tof-vl53l5cx-8x8",
+    "uwb-dwm3000evb",
+    "mics-ics43434-pair",
+    "amp-max98357a",
+    "speaker-mini-oval",
+    "touch-at42qt1010",
+    "haptic-drv2605l",
+    "haptic-motor",
+    "lipo-1200-protected",
+    "fuel-gauge-max17048",
+    "jst-ph-pigtail",
+    "jst-ph-breakout",
+    "stemma-cables-kit",
+    "silicone-ribbon-30awg",
+    "optics-lab-edmund",
+    "mirror"
+   ],
+   "optional": [
+    "xiao-plain",
+    "oled-096-rgb-ssd1331"
+   ],
+   "lessons": [
+    "parts",
+    "wake",
+    "screen",
+    "cord",
+    "float",
+    "look",
+    "ears",
+    "eye",
+    "wear"
+   ],
+   "notes": "Warehouse and AMR fleet coordinator visor (~$223.14 DigiKey electronics w/ XIAO Sense, or ~$213.14 w/ standard XIAO ESP32-S3). Pairs hands-free QR/pallet dispatch with live 8x8 depth clearance and UWB AMR bearing cues (0 PL/SIL visual awareness only; never replaces forklift/AMR hardware lidar safety scanners or ANSI/ITSDF B56.5 compliance). See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
    "builds": []
   }
  ]

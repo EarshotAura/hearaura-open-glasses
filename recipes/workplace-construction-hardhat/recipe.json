@@ -1,0 +1,57 @@
+{
+ "id": "workplace-construction-hardhat",
+ "name": "Construction Hard-Hat Spatial HUD & Heavy-Equipment Spotter",
+ "summary": "Non-invasive clip-on hard-hat XR visor combining RGB OLED captions, 4 m laser ToF landmark ranging, +/-200g impact/fall telemetry, diesel NOx/VOC awareness, 120k lux outdoor auto-brightness, 915 MHz LoRa job-site robot link, high-SPL stereo mics, and haptics felt through earmuffs.",
+ "status": "designed",
+ "by": "HearAura",
+ "soldering": "some",
+ "gives": [
+  "captions",
+  "see-through",
+  "head-direction",
+  "voice-direction",
+  "distance"
+ ],
+ "parts": [
+  "xiao-plain",
+  "oled-127-rgb-ssd1351",
+  "bno085",
+  "mux-pca9548a",
+  "gpio-aw9523",
+  "tof-vl53l1x",
+  "accel-adxl375-200g",
+  "gas-sgp41-nox-voc",
+  "lux-veml7700-sun",
+  "lora-rfm95w-915",
+  "mics-ics43434-pair",
+  "switch-jack-35mm",
+  "haptic-drv2605l",
+  "haptic-motor",
+  "lipo-1200-protected",
+  "fuel-gauge-max17048",
+  "jst-ph-pigtail",
+  "jst-ph-breakout",
+  "stemma-cables-kit",
+  "silicone-ribbon-30awg",
+  "optics-lab-edmund",
+  "mirror"
+ ],
+ "optional": [
+  "oled-112-sh1107",
+  "green-filter-gel",
+  "uwb-dwm3000evb",
+  "gnss-pa1010d"
+ ],
+ "lessons": [
+  "parts",
+  "wake",
+  "screen",
+  "cord",
+  "float",
+  "look",
+  "ears",
+  "wear"
+ ],
+ "notes": "Construction job-site hard-hat visor (~$230.24 DigiKey electronics). Mount exclusively via non-invasive external brim/accessory-slot clips (NEVER drill, heat, or apply solvents to an ANSI Z89.1 / EN 397 hard-hat shell). All HUD alerts, LoRa robot links, gas indicators, and ADXL375 impact-triggered software_hold broadcasts carry 0 PL/SIL and never replace certified PPE, site spotters, or hardwired ISO 13850 E-stops. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+ "builds": []
+}

@@ -1204,5 +1204,213 @@
     "checked": "2026-12-10"
    }
   ]
+ },
+ "thermal-mlx90640": {
+  "name": "Adafruit MLX90640 32x24 Far-IR Thermal Camera Breakout (55-deg FOV, STEMMA QT)",
+  "what": "768-pixel non-contact thermal imaging array (-40 C to +300 C, I2C 0x33) that overlays live false-color heatmaps onto the RGB OLED for rescue demos and machinery inspection (DigiKey 1528-4407-ND).",
+  "price": 75,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1528-4407-ND",
+    "mpn": "4407",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1528-4407-ND",
+    "price": 74.95,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "thermal-amg8833": {
+  "name": "Adafruit AMG8833 Grid-EYE 8x8 IR Thermal Array Breakout (STEMMA QT)",
+  "what": "Compact 64-zone non-contact thermal hotspot sensor (0 to 80 C, I2C 0x69) for CNC spindles, hot billets, motor housings, and electrical panels (DigiKey 1528-2409-ND).",
+  "price": 45,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1528-2409-ND",
+    "mpn": "3538",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1528-2409-ND",
+    "price": 44.95,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "tof-vl53l1x": {
+  "name": "Adafruit VL53L1X Long-Range 4 m Laser Time-of-Flight Sensor (STEMMA QT)",
+  "what": "Class-1 940 nm laser distance sensor (30 to 4000 mm, I2C 0x29) for helmet-aimed clearance measurement and dropping spatial landmarks into Graft Robotics (DigiKey 1528-3967-ND).",
+  "price": 15,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1528-3967-ND",
+    "mpn": "3967",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1528-3967-ND",
+    "price": 14.95,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "tof-vl53l5cx-8x8": {
+  "name": "SparkFun VL53L5CX 8x8 64-Zone 3D Time-of-Flight Imager (Qwiic)",
+  "what": "Multi-zone 64-pixel 3D depth matrix (up to 4 m, I2C 0x29) for warehouse bin alignment and live obstacle clearance awareness around AMRs and cobots (DigiKey 1568-18642-ND).",
+  "price": 33,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1568-18642-ND",
+    "mpn": "SEN-18642",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1568-18642-ND",
+    "price": 32.5,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "accel-adxl375-200g": {
+  "name": "Adafruit ADXL375 +/-200g High-G Shock & Impact Accelerometer (STEMMA QT)",
+  "what": "High-g helmet impact and fall/man-down sensor (I2C 0x53) that flags shock events and broadcasts local 0 PL/SIL software_hold pauses to nearby robots (DigiKey 1528-5374-ND).",
+  "price": 32,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1528-5374-ND",
+    "mpn": "5374",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1528-5374-ND",
+    "price": 31.95,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "gas-scd41-co2": {
+  "name": "Adafruit SCD41 Photoacoustic True CO2 + Temp/RH Sensor (STEMMA QT)",
+  "what": "Compact photoacoustic CO2 sensor (400 to 5000 ppm, I2C 0x62) for confined-space and rescue-demo HUD telemetry; R&D indicator only, never a certified life-safety gas detector (DigiKey 1528-5190-ND).",
+  "price": 50,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1528-5190-ND",
+    "mpn": "5190",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1528-5190-ND",
+    "price": 49.95,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "env-bme688-voc": {
+  "name": "Adafruit BME688 VOC Gas, Pressure, Temp & Humidity Sensor (STEMMA QT)",
+  "what": "Environmental sensor (I2C 0x77) tracking coolant mist/VOC index, ambient heat, and barometric floor-elevation changes in multi-story interiors (DigiKey 1528-5046-ND).",
+  "price": 20,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1528-5046-ND",
+    "mpn": "5046",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1528-5046-ND",
+    "price": 19.95,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "gas-sgp41-nox-voc": {
+  "name": "Adafruit SGP41 VOC & NOx Air-Quality Index Sensor (STEMMA QT)",
+  "what": "Dual-channel VOC and nitrogen-oxide (diesel exhaust) air-quality sensor (I2C 0x59) for construction sites and heavy-machinery bays; non-certified R&D indicator only (DigiKey 1528-6455-ND).",
+  "price": 20,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1528-6455-ND",
+    "mpn": "6455",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1528-6455-ND",
+    "price": 19.95,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "lux-veml7700-sun": {
+  "name": "Adafruit VEML7700 0-120,000 Lux Outdoor Ambient Light Sensor (STEMMA QT)",
+  "what": "High-dynamic-range outdoor sunlight sensor (I2C 0x10) for automatic HUD brightness scaling from dim indoors to direct midday sun (DigiKey 1528-2891-ND).",
+  "price": 5,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1528-2891-ND",
+    "mpn": "4162",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1528-2891-ND",
+    "price": 4.95,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "lora-rfm95w-915": {
+  "name": "Adafruit RFM95W 915 MHz LoRa Radio Transceiver Breakout (SPI, MPN 3072)",
+  "what": "Long-range license-free 915 MHz LoRa transceiver for multi-kilometer job-site, rescue-demo, and agricultural rover/drone telemetry without Wi-Fi or cell service (DigiKey 1528-1667-ND).",
+  "price": 20,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1528-1667-ND",
+    "mpn": "3072",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1528-1667-ND",
+    "price": 19.95,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "gnss-pa1010d": {
+  "name": "Adafruit Mini GPS PA1010D GNSS Module (I2C/UART, STEMMA QT)",
+  "what": "Compact GPS/GLONASS/Galileo module with integrated ceramic antenna (I2C 0x10) for outdoor geofence HUDs and laser-tagged rover waypoints (DigiKey 1528-4415-ND).",
+  "price": 30,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1528-4415-ND",
+    "mpn": "4415",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1528-4415-ND",
+    "price": 29.95,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "gnss-sam-m10q": {
+  "name": "SparkFun u-blox SAM-M10Q GNSS Chip-Antenna Breakout (Qwiic)",
+  "what": "High-sensitivity quad-constellation u-blox M10 GNSS upgrade for faster outdoor lock and lower drift when commanding field rovers and drones (DigiKey 1568-21834-ND).",
+  "price": 52,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1568-21834-ND",
+    "mpn": "GPS-21834",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1568-21834-ND",
+    "price": 51.5,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "uwb-dwm3000evb": {
+  "name": "Qorvo DWM3000EVB Ultra-Wideband (UWB) Ranging Transceiver Shield (SPI)",
+  "what": "6.5/8 GHz UWB ranging module for sub-10 cm peer-to-peer distance tracking against warehouse AMRs, forklifts, and cobot cells; 0 PL/SIL visual awareness only (DigiKey 2312-DWM3000EVB-ND).",
+  "price": 30,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "2312-DWM3000EVB-ND",
+    "mpn": "DWM3000EVB",
+    "url": "https://www.digikey.com/en/products/filter?keywords=2312-DWM3000EVB-ND",
+    "price": 29.5,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
  }
 }
