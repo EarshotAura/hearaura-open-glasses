@@ -10,20 +10,37 @@ and optionally forwards them over Bluetooth LE to real glasses (`--ble`, require
 Usage:
     python3 hosts/sim/bridge.py
     python3 hosts/sim/bridge.py --host 127.0.0.1 --port 8765
+    python3 hosts/sim/bridge.py --sim
     python3 hosts/sim/bridge.py --ble
 
 Endpoints:
     GET  /         Serves hosts/sim/ static files (index.html, protocol.js, ...)
     GET  /events   Server-Sent Events stream of wire frames
     POST /frame    Accepts structured JSON or {"hex": "..."} / {"frames": [...]}
-    GET  /health   JSON status (sim_clients, ble_connected, about)
+    GET  /health   JSON status (sim_clients, ble_connected, about, input)
+    GET  /input    Server-Sent Events stream of glasses input (draft 0.6):
+                   named events link, about, sensors, event. With --ble it
+                   carries the glasses' Sensors and Events notifies; with
+                   --sim it carries what the browser simulator posts.
+    POST /input    Only with --sim. Needs the per-run token that bridge.py
+                   prints as http://127.0.0.1:8765/#t=<token> in the header
+                   X-Sim-Token, and Content-Type: application/json. Refused
+                   (409) while real BLE glasses are connected.
+
+The token is never served to pages: the browser reads it from the URL
+fragment, which is not sent to the server. /input sends no CORS headers, so
+only pages from this bridge's own origin can post to it.
 """
 import argparse
 import asyncio
+import base64
+import hmac
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import queue
+import secrets
+import struct
 import sys
 import threading
 import time
@@ -31,12 +48,20 @@ from urllib.parse import urlsplit
 
 SERVICE = "8e7f1a50-0871-4a2c-9d4b-6a1b5c0e0001"
 CAPTIONS = "8e7f1a50-0871-4a2c-9d4b-6a1b5c0e0002"
+SENSORS = "8e7f1a50-0871-4a2c-9d4b-6a1b5c0e0003"
 ABOUT = "8e7f1a50-0871-4a2c-9d4b-6a1b5c0e0005"
+EVENTS = "8e7f1a50-0871-4a2c-9d4b-6a1b5c0e0006"
 
 LIVE, FINAL, CLEAR, NOTE, ALERT, CARD, RADAR = 1, 2, 3, 4, 5, 6, 7
 UNKNOWN_BEARING = 0x80
 DEFAULT_MTU = 247
 MAX_POST_BYTES = 65536
+MAX_INPUT_BYTES = 4096
+MAX_EVENT_LABEL_BYTES = 48
+SENSOR_REPORT_LENGTHS = (8, 12, 16)
+# The simulator posts a 10 Hz heartbeat; after this long without one the
+# sim link is reported down.
+SIM_LINK_TIMEOUT_S = 1.5
 SIM_DIR = Path(__file__).resolve().parent
 
 ALERT_CODES = {
@@ -335,6 +360,74 @@ def downgrade_wire_frames(raw_frames, supported_kinds, room=244):
     return []
 
 
+def _now_ms():
+    return int(time.time() * 1000)
+
+
+def sensors_input_event(raw, t_ms=None):
+    """The /input `sensors` SSE data for one Sensors report (8 or more bytes)."""
+    raw = bytes(raw)
+    if len(raw) < 8:
+        raise ValueError("a Sensors report is at least 8 bytes")
+    yaw, pitch, roll, voice = struct.unpack_from("<hhhh", raw, 0)
+    return {
+        "t_ms": _now_ms() if t_ms is None else int(t_ms),
+        "yaw_cd": yaw,
+        "pitch_cd": pitch,
+        "roll_cd": roll,
+        "voice_bearing_cd": voice,
+        "len": len(raw),
+        "raw_b64": base64.b64encode(raw).decode("ascii"),
+    }
+
+
+def events_input_event(raw, t_ms=None):
+    """The /input `event` SSE data for one Events notify [event_kind, label]."""
+    raw = bytes(raw)
+    if not raw:
+        raise ValueError("an Events notify is at least 1 byte")
+    return {
+        "t_ms": _now_ms() if t_ms is None else int(t_ms),
+        "event_kind": raw[0],
+        "label": raw[1:].decode("utf-8", "replace"),
+    }
+
+
+def parse_input_request(payload):
+    """Validates a POST /input body. Returns (sse_event_name, data_without_t_ms).
+
+    The bridge does not parse the pager grammar: the glasses decide nothing
+    and neither does the bridge. agent-host applies the rules.
+    """
+    if not isinstance(payload, dict):
+        raise ValueError("JSON body must be an object")
+    kind = payload.get("type")
+    if kind == "sensors":
+        b64 = payload.get("raw_b64")
+        if not isinstance(b64, str):
+            raise ValueError("raw_b64 must be a base64 string")
+        try:
+            raw = base64.b64decode(b64.encode("ascii"), validate=True)
+        except (ValueError, UnicodeEncodeError) as exc:
+            raise ValueError(f"raw_b64 is not valid base64: {exc}") from exc
+        if len(raw) not in SENSOR_REPORT_LENGTHS:
+            raise ValueError(f"a Sensors report is 8, 12 or 16 bytes (got {len(raw)})")
+        data = sensors_input_event(raw, t_ms=0)
+        del data["t_ms"]
+        return "sensors", data
+    if kind == "event":
+        event_kind = payload.get("event_kind")
+        if not _is_int(event_kind) or not 0 <= event_kind <= 255:
+            raise ValueError("event_kind must be an integer 0..255")
+        label = payload.get("label")
+        if not isinstance(label, str):
+            raise ValueError("label must be a string")
+        if len(label.encode("utf-8")) > MAX_EVENT_LABEL_BYTES:
+            raise ValueError(f"label must be at most {MAX_EVENT_LABEL_BYTES} UTF-8 bytes")
+        return "event", {"event_kind": event_kind, "label": label}
+    raise ValueError("type must be 'sensors' or 'event'")
+
+
 class EventHub:
     """Thread-safe Server-Sent Events pub/sub hub."""
 
@@ -356,8 +449,12 @@ class EventHub:
         with self._lock:
             return len(self._clients)
 
-    def broadcast(self, event_dict):
-        payload = f"data: {json.dumps(event_dict, separators=(',', ':'))}\n\n".encode("utf-8")
+    def broadcast(self, event_dict, event_name=None):
+        data = json.dumps(event_dict, separators=(",", ":"))
+        head = f"event: {event_name}\n" if event_name else ""
+        self._publish(f"{head}data: {data}\n\n".encode("utf-8"))
+
+    def _publish(self, payload):
         with self._lock:
             clients = list(self._clients)
         for q in clients:
@@ -377,7 +474,7 @@ class EventHub:
 class BleForwarder:
     """Optional background BLE forwarder using bleak (lazy-imported)."""
 
-    def __init__(self, scan_timeout=20.0):
+    def __init__(self, scan_timeout=20.0, on_input=None):
         try:
             from bleak import BleakClient, BleakScanner
         except ImportError:
@@ -388,6 +485,10 @@ class BleForwarder:
         self._BleakClient = BleakClient
         self._BleakScanner = BleakScanner
         self._scan_timeout = float(scan_timeout)
+        # on_input(event_name, data) re-emits Sensors and Events notifies and
+        # link changes on GET /input. Real-BLE notify is unverified until a
+        # board exists.
+        self._on_input = on_input
         self._lock = threading.Lock()
         self._connected = False
         self._device_name = None
@@ -443,6 +544,34 @@ class BleForwarder:
             await client.write_gatt_char(CAPTIONS, frame, response=False)
         return True
 
+    def _emit(self, name, data):
+        if self._on_input is not None:
+            try:
+                self._on_input(name, data)
+            except Exception as exc:  # never let a listener kill the BLE loop
+                print(f"[ble] input listener error: {exc}", file=sys.stderr)
+
+    async def _subscribe_inputs(self, client):
+        """Subscribes to Sensors and Events notifies when the glasses have them."""
+
+        def on_sensors(_char, data):
+            try:
+                self._emit("sensors", sensors_input_event(data))
+            except ValueError:
+                pass  # short report: ignore, as PROTOCOL.md says hosts do
+
+        def on_events(_char, data):
+            try:
+                self._emit("event", events_input_event(data))
+            except ValueError:
+                pass
+
+        for uuid, handler in ((SENSORS, on_sensors), (EVENTS, on_events)):
+            try:
+                await client.start_notify(uuid, handler)
+            except Exception as exc:
+                print(f"[ble] no notify on {uuid}: {exc}", file=sys.stderr)
+
     def _run_loop(self):
         self._loop = asyncio.new_event_loop()
         asyncio.set_event_loop(self._loop)
@@ -481,15 +610,21 @@ class BleForwarder:
                         self._about = about_obj
                         self._mtu = getattr(client, "mtu_size", DEFAULT_MTU)
                     print(f"[ble] connected to {self._device_name}", file=sys.stderr)
+                    self._emit("link", {"state": "live", "transport": "ble", "t_ms": _now_ms()})
+                    self._emit("about", {"about": about_obj, "t_ms": _now_ms()})
+                    await self._subscribe_inputs(client)
                     while client.is_connected and not self._stop_event.is_set():
                         await asyncio.sleep(0.5)
             except Exception as exc:
                 print(f"[ble] connection loop error: {exc}", file=sys.stderr)
             finally:
                 with self._lock:
+                    was_connected = self._connected
                     self._client = None
                     self._connected = False
                     self._device_name = None
+                if was_connected:
+                    self._emit("link", {"state": "down", "transport": "ble", "t_ms": _now_ms()})
             if not self._stop_event.is_set():
                 await asyncio.sleep(2.0)
 
@@ -498,13 +633,70 @@ class BridgeServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, server_address, handler_cls, hub, default_about, default_mtu=DEFAULT_MTU, ble=None):
+    def __init__(self, server_address, handler_cls, hub, default_about, default_mtu=DEFAULT_MTU, ble=None,
+                 input_hub=None, sim_token=None):
         self.hub = hub
         self.default_about = default_about
         self.default_mtu = default_mtu
         self.ble = ble
+        self.input_hub = input_hub if input_hub is not None else EventHub()
+        # None means POST /input does not exist (bridge started without --sim).
+        self.sim_token = sim_token
         self.stop_event = threading.Event()
+        self._sim_lock = threading.Lock()
+        self._sim_last_input = None  # time.monotonic() of the last accepted POST /input
+        self._sim_live = False
         super().__init__(server_address, handler_cls)
+        if sim_token is not None:
+            threading.Thread(target=self._sim_link_watch, name="sim-link-watch", daemon=True).start()
+
+    def ble_connected(self):
+        return bool(self.ble is not None and self.ble.status()["ble_connected"])
+
+    def current_about(self):
+        if self.ble is not None:
+            st = self.ble.status()
+            if st["about"] is not None:
+                return st["about"]
+        return self.default_about
+
+    def link_snapshot(self):
+        if self.ble_connected():
+            return {"state": "live", "transport": "ble", "t_ms": _now_ms()}
+        with self._sim_lock:
+            live = self._sim_live
+        transport = "sim" if self.sim_token is not None else "ble"
+        return {"state": "live" if live else "down", "transport": transport, "t_ms": _now_ms()}
+
+    def emit_input(self, name, data):
+        self.input_hub.broadcast(data, event_name=name)
+
+    def note_sim_input(self):
+        with self._sim_lock:
+            self._sim_last_input = time.monotonic()
+            went_live = not self._sim_live
+            self._sim_live = True
+        if went_live:
+            self.emit_input("link", {"state": "live", "transport": "sim", "t_ms": _now_ms()})
+            self.emit_input("about", {"about": self.default_about, "t_ms": _now_ms()})
+
+    def check_sim_link(self, now=None):
+        """Reports the sim link down once the heartbeat has been quiet too long."""
+        now = time.monotonic() if now is None else now
+        with self._sim_lock:
+            went_down = (self._sim_live and self._sim_last_input is not None
+                         and now - self._sim_last_input > SIM_LINK_TIMEOUT_S)
+            if went_down:
+                self._sim_live = False
+        # While real glasses are connected the link is theirs; the BLE
+        # forwarder reports it, and a quiet simulator changes nothing.
+        if went_down and not self.ble_connected():
+            self.emit_input("link", {"state": "down", "transport": "sim", "t_ms": _now_ms()})
+        return went_down
+
+    def _sim_link_watch(self):
+        while not self.stop_event.wait(0.25):
+            self.check_sim_link()
 
 
 class BridgeHandler(SimpleHTTPRequestHandler):
@@ -514,9 +706,12 @@ class BridgeHandler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(SIM_DIR), **kwargs)
 
     def end_headers(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        # /input is same-origin only: no CORS headers, so a page from another
+        # origin cannot read the stream or pass the preflight a POST needs.
+        if urlsplit(self.path).path != "/input":
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
         super().end_headers()
 
     def _send_json(self, status, obj):
@@ -541,12 +736,18 @@ class BridgeHandler(SimpleHTTPRequestHandler):
         if path == "/events":
             self._handle_events()
             return
+        if path == "/input":
+            self._handle_input_stream()
+            return
         super().do_GET()
 
     def do_POST(self):
         path = urlsplit(self.path).path
         if path == "/frame":
             self._handle_post_frame()
+            return
+        if path == "/input":
+            self._handle_post_input()
             return
         self._send_json(404, {"ok": False, "error": f"unknown endpoint {path}"})
 
@@ -560,6 +761,7 @@ class BridgeHandler(SimpleHTTPRequestHandler):
             ble_device = st["ble_device"]
             if st["about"] is not None:
                 about = st["about"]
+        link = self.server.link_snapshot()
         self._send_json(
             200,
             {
@@ -568,10 +770,29 @@ class BridgeHandler(SimpleHTTPRequestHandler):
                 "ble_connected": ble_connected,
                 "ble_device": ble_device,
                 "about": about,
+                # Never the token itself: pages get it only from the URL fragment.
+                "input": {
+                    "sim_post": self.server.sim_token is not None and not ble_connected,
+                    "link": link["state"],
+                    "transport": link["transport"],
+                    "listeners": self.server.input_hub.count(),
+                },
             },
         )
 
     def _handle_events(self):
+        self._stream(self.server.hub)
+
+    def _handle_input_stream(self):
+        link = self.server.link_snapshot()
+        about = {"about": self.server.current_about(), "t_ms": _now_ms()}
+        first = (
+            f"event: link\ndata: {json.dumps(link, separators=(',', ':'))}\n\n"
+            f"event: about\ndata: {json.dumps(about, separators=(',', ':'))}\n\n"
+        ).encode("utf-8")
+        self._stream(self.server.input_hub, first=first)
+
+    def _stream(self, hub, first=b""):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self.send_header("Cache-Control", "no-cache")
@@ -579,10 +800,10 @@ class BridgeHandler(SimpleHTTPRequestHandler):
         self.send_header("X-Accel-Buffering", "no")
         self.end_headers()
 
-        q = self.server.hub.subscribe()
+        q = hub.subscribe()
         self.close_connection = True
         try:
-            self.wfile.write(b": connected\n\n")
+            self.wfile.write(b": connected\n\n" + first)
             self.wfile.flush()
             last_ping = time.monotonic()
             while not self.server.stop_event.is_set():
@@ -600,7 +821,7 @@ class BridgeHandler(SimpleHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, OSError):
             pass
         finally:
-            self.server.hub.unsubscribe(q)
+            hub.unsubscribe(q)
 
     def _handle_post_frame(self):
         raw_len = self.headers.get("Content-Length")
@@ -663,8 +884,61 @@ class BridgeHandler(SimpleHTTPRequestHandler):
             },
         )
 
+    def _refuse_input(self, status, obj):
+        # The body may be unread; close so it is never parsed as a request.
+        body = json.dumps(obj, separators=(",", ":")).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(body)
+        self.close_connection = True
+
+    def _handle_post_input(self):
+        server = self.server
+        if server.sim_token is None:
+            self._refuse_input(404, {"ok": False, "error": "POST /input exists only when bridge.py runs with --sim"})
+            return
+        given = self.headers.get("X-Sim-Token", "")
+        if not hmac.compare_digest(given.encode("utf-8", "replace"), server.sim_token.encode("utf-8")):
+            self._refuse_input(403, {"ok": False, "error": "missing or wrong X-Sim-Token"})
+            return
+        if server.ble_connected():
+            self._refuse_input(409, {"ok": False, "error": "real BLE glasses are connected; simulator input is refused"})
+            return
+        ctype = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+        if ctype != "application/json":
+            self._refuse_input(415, {"ok": False, "error": "Content-Type must be application/json"})
+            return
+        raw_len = self.headers.get("Content-Length")
+        try:
+            length = int(raw_len)
+        except (TypeError, ValueError):
+            self._refuse_input(400, {"ok": False, "error": "missing or invalid Content-Length header"})
+            return
+        if length < 0 or length > MAX_INPUT_BYTES:
+            self._refuse_input(413, {"ok": False, "error": f"payload must be 0..{MAX_INPUT_BYTES} bytes"})
+            return
+        body = self.rfile.read(length)
+        try:
+            payload = json.loads(body.decode("utf-8"))
+            name, data = parse_input_request(payload)
+        except (UnicodeDecodeError, ValueError) as exc:
+            self._refuse_input(400, {"ok": False, "error": str(exc)})
+            return
+        server.note_sim_input()
+        data = dict(data, t_ms=_now_ms())
+        server.emit_input(name, data)
+        self._send_json(200, {"ok": True})
+
     def log_message(self, fmt, *args):
         if args and isinstance(args[0], str) and args[0].startswith("GET /health "):
+            return
+        # The simulator heartbeat posts ten times a second: log only refusals.
+        if (args and isinstance(args[0], str) and args[0].startswith(("POST /input ", "GET /input "))
+                and len(args) > 1 and str(args[1]).startswith("2")):
             return
         sys.stderr.write(f"[bridge] {self.address_string()} - {fmt % args}\n")
 
@@ -698,6 +972,11 @@ def build_parser():
         help=f"MTU used when chunking structured JSON frames (default: {DEFAULT_MTU})",
     )
     p.add_argument(
+        "--sim",
+        action="store_true",
+        help="accept simulator input on POST /input (per-run token printed below; refused while BLE glasses are connected)",
+    )
+    p.add_argument(
         "--v04",
         action="store_true",
         help="advertise legacy v0.4.0 ABOUT.kinds [1,2,3,4] on /health when BLE is not connected",
@@ -705,7 +984,7 @@ def build_parser():
     return p
 
 
-def bind_bridge_server(host, requested_port, hub, default_about, default_mtu, ble):
+def bind_bridge_server(host, requested_port, hub, default_about, default_mtu, ble, input_hub=None, sim_token=None):
     import errno as _errno
 
     if requested_port is not None:
@@ -723,6 +1002,8 @@ def bind_bridge_server(host, requested_port, hub, default_about, default_mtu, bl
                 default_about=default_about,
                 default_mtu=default_mtu,
                 ble=ble,
+                input_hub=input_hub,
+                sim_token=sim_token,
             )
             if requested_port is None and port != 8765:
                 print(f"Port 8765 is already in use; bound to http://{host}:{port}/ instead.", file=sys.stderr)
@@ -740,9 +1021,14 @@ def bind_bridge_server(host, requested_port, hub, default_about, default_mtu, bl
 def main(argv=None):
     args = build_parser().parse_args(argv)
     hub = EventHub()
+    input_hub = EventHub()
+    sim_token = secrets.token_urlsafe(24) if args.sim else None
     ble = None
     if args.ble:
-        ble = BleForwarder(scan_timeout=args.ble_timeout)
+        ble = BleForwarder(
+            scan_timeout=args.ble_timeout,
+            on_input=lambda name, data: input_hub.broadcast(data, event_name=name),
+        )
         ble.start()
 
     try:
@@ -753,6 +1039,8 @@ def main(argv=None):
             default_about=default_sim_about(legacy_v04=args.v04),
             default_mtu=max(23, args.mtu),
             ble=ble,
+            input_hub=input_hub,
+            sim_token=sim_token,
         )
     except BaseException:
         if ble is not None:
@@ -765,6 +1053,10 @@ def main(argv=None):
     print(f"  SSE stream:  {url}events", file=sys.stderr)
     print(f"  POST frame:  {url}frame", file=sys.stderr)
     print(f"  Health:      {url}health", file=sys.stderr)
+    print(f"  Input SSE:   {url}input", file=sys.stderr)
+    if sim_token is not None:
+        print("  Sim input:   open this URL so the simulator can post head pose and taps", file=sys.stderr)
+        print(f"               {url}#t={sim_token}", file=sys.stderr)
     if args.ble:
         print("  BLE forward: enabled (scanning in background)", file=sys.stderr)
 

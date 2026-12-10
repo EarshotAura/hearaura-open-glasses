@@ -2,7 +2,7 @@
 
 A standalone, zero-dependency browser simulator for testing early HearAura glasses UX, live 3D head-pose sightlines, Android XR dual-eye stereo views, and `docs/PROTOCOL.md` wire frames without physical hardware.
 
-> **Early UX Preview Notice:** Neither the glasses recipes nor the Bluetooth link have been exercised on physical glasses hardware yet. This simulator mirrors `docs/PROTOCOL.md` and `firmware/src/main.cpp` (firmware `0.4.0`) for rapid interaction and protocol prototyping.
+> **Early UX Preview Notice:** Neither the glasses recipes nor the Bluetooth link have been exercised on physical glasses hardware yet. The firmware in `firmware/src/main.cpp` is `0.5.0` (`kinds: [1,2,3,4,5,6,7]`). This simulator still models the older `0.4.0` About (`kinds: [1,2,3,4]`, plus the experimental `128` rich card on some form factors), so it is the place to check the `0.4.0` fallbacks. For Alert, Card and Radar (kinds 5 to 7), use the bridge-connected simulator in `hosts/sim/`. The draft 0.6 Prompt (kind 8) and Events labels are checked today by `hosts/python/send.py --dry-run` and `tests/test_send.py` only. `docs/PROTOCOL.md` is the reference when any of them disagree.
 
 ## How to Open
 
@@ -11,13 +11,13 @@ No build step, no package install, and no internet connection required (zero CDN
 Option A - open directly in any browser:
 
 ```
-file:///home/craigm26/projects/hearaura-open-glasses/hosts/hud-simulator/index.html
+file:///path/to/hearaura-open-glasses/hosts/hud-simulator/index.html
 ```
 
 Option B - serve locally from the repository root:
 
 ```bash
-cd /home/craigm26/projects/hearaura-open-glasses
+cd hearaura-open-glasses
 python3 -m http.server 8080
 # Open http://127.0.0.1:8080/hosts/hud-simulator/
 ```
@@ -67,7 +67,7 @@ Mode 2 is an informational awareness and pre-flight confirmation preview. Glasse
 
 ## Verification
 
-Run the automated syntax, protocol, 3D projection, stereo parallax, fail-closed, and hygiene checks:
+Run every test in the repository (C, node and Python, stdlib only) from the repository root with `sh tests/run_all.sh`. It must end with `run_all: 0 failures`. To run only this simulator's syntax, protocol, 3D projection, stereo parallax, fail-closed, and hygiene checks:
 
 ```bash
 node --check hosts/hud-simulator/sim.js

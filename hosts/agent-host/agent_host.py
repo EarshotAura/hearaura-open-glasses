@@ -1,0 +1,1053 @@
+#!/usr/bin/env python3
+"""agent-host: the draft 0.6 pager host between agents and the glasses.
+
+Stdlib only. Binds 127.0.0.1:8773 and nothing else (no flag changes that).
+
+    python3 hosts/agent-host/agent_host.py [--bridge http://127.0.0.1:8765]
+
+What it does:
+
+- Reads the wearer's input from the bridge (`GET <bridge>/input`, SSE): link
+  state, About, head pose (Sensors) and Events labels.
+- Draws prompts and notices by posting frames to `<bridge>/frame`.
+- Serves agents on loopback HTTP:
+  - `POST /prompt` queues one approval prompt and holds the request open
+    until it is answered, expires or is cancelled (long-poll).
+  - `POST /notify` draws a display-only card or alert.
+  - `GET /state` reports link, freshness, queue and robot session state.
+
+The glasses decide nothing. This host owns the FIFO queue, prompt ids and
+nonces, TTLs, sensor freshness and the gesture rules (hosts/python/gestures.py).
+
+Rules (docs/PROTOCOL.md draft 0.6 and the W0 interface note):
+
+- When the link is not live or sensors are stale, `/prompt` answers at once
+  with `no_decision` / `not_live`, so a caller such as the Claude Code pager
+  hook falls through to the terminal.
+- Once a prompt has been drawn, every outcome other than an approval is a
+  deny: TTL, stale sensors, link loss, client disconnect, host error.
+- Approval needs a nod plus a second input (a tap, or a second nod) within
+  2 s, starting at least 1 s after the prompt appeared, on the visible
+  prompt only. Events for any other prompt id are dropped (nonce mismatch)
+  and the visible prompt stays up.
+- A HOLD gesture (double shake, or HOLD long/triple/shake events) is armed
+  only in a robot session, and a HOLD request goes to the configured hold
+  sink only while a robot move is in flight. Link loss or stale sensors
+  during a move in flight also send one. Otherwise nothing is sent.
+
+HOLD here is a software request with no PL or SIL credit. It is not an
+emergency stop and never replaces the hardwired one. This module makes no
+robot-gate calls itself. With --robot it loads robot.py (W6), which supplies
+the hold sink, the gate pre-check and `POST /robot/plan`. Every robot card
+carries SIM and "SIM no hardware".
+"""
+import argparse
+import collections
+import http.client
+import json
+import logging
+import os
+import secrets
+import select
+import socket
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "python"))
+import gestures  # noqa: E402
+import send  # noqa: E402
+
+VERSION = "0.1.0-draft0.6"
+BIND_HOST = "127.0.0.1"
+BIND_PORT = 8773
+DEFAULT_BRIDGE = "http://127.0.0.1:8765"
+LOOPBACK_NAMES = ("127.0.0.1", "localhost", "::1")
+
+MAX_BODY_BYTES = 8192
+MAX_QUEUE = 16
+MAX_PENDING_NOTES = 32
+LINE_MAX = 21
+PROMPT_TTLS = (15, 30, 60, 120)
+CARD_TTL_CODES = {0: 0, 6: 1, 15: 2, 60: 3}
+SLOT_STATUS, SLOT_PROMPT, SLOT_ROBOT = 3, 4, 5
+ID_REUSE_GRACE_S = 30.0
+DEDUPE_S = 5.0
+SENSOR_WINDOW_S = 6.0
+MAX_SAMPLES = 600
+WAIT_SLICE_S = 0.1
+ROBOT_PATH = "/robot/plan"
+
+PROMPT_SOURCES = ("claude-pager", "robot")
+NOTIFY_SOURCES = ("claude-notify", "claude-stop", "claude-failure", "claude-see-screen", "robot")
+ANSWERS = ("approve_deny", "deny_only")
+FOOTER = {"claude-pager": "TERMINAL ALSO LIVE", "robot": "SIM no hardware"}
+ROBOT_STATES = ("idle", "precheck", "dry_run", "card_shown", "executing", "result")
+ROBOT_SESSION_STATES = ("card_shown", "executing", "result")
+HOLD_REASONS = {
+    "shake+shake": "glasses_double_shake",
+    "long": "glasses_long_press",
+    "triple": "glasses_triple_tap",
+}
+
+log = logging.getLogger("agent-host")
+
+
+class RequestError(Exception):
+    def __init__(self, status, code, message):
+        super().__init__(message)
+        self.status, self.code, self.message = status, code, message
+
+
+class QueueFull(Exception):
+    pass
+
+
+def _is_int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _line(value, what, max_len=LINE_MAX, allow_empty=True):
+    if not isinstance(value, str):
+        raise RequestError(422, "bad_field", f"{what} must be a string")
+    if "\n" in value or "\r" in value:
+        raise RequestError(422, "bad_field", f"{what} must not contain a newline")
+    if len(value) > max_len:
+        # Reject, never truncate: a cut command could approve something else.
+        raise RequestError(422, "too_long", f"{what} is longer than {max_len} characters")
+    if not allow_empty and not value:
+        raise RequestError(422, "bad_field", f"{what} must not be empty")
+    return value
+
+
+def _lines(value, lo, hi):
+    if not isinstance(value, list) or not lo <= len(value) <= hi:
+        raise RequestError(422, "bad_field", f"lines must be a list of {lo}..{hi} strings")
+    return [_line(v, f"lines[{i}]") for i, v in enumerate(value)]
+
+
+def footer(source, n_more):
+    """Row 4 of a prompt. The host owns it: TERMINAL ALSO LIVE or SIM no hardware."""
+    if n_more <= 0:
+        return FOOTER[source]
+    if source == "robot":
+        return f"SIM no hw {n_more} more"
+    return f"TERMINAL LIVE {n_more} more"
+
+
+def validate_prompt(body):
+    """Checks a POST /prompt body. Returns a normalized dict or raises RequestError."""
+    if not isinstance(body, dict):
+        raise RequestError(400, "bad_body", "JSON body must be an object")
+    source = body.get("source")
+    if source not in PROMPT_SOURCES:
+        raise RequestError(422, "bad_field", f"source must be one of {list(PROMPT_SOURCES)}")
+    session_id = _line(body.get("session_id"), "session_id", 64, allow_empty=False)
+    agent_label = _line(body.get("agent_label"), "agent_label", 12, allow_empty=False)
+    title = _line(body.get("title"), "title", allow_empty=False)
+    if agent_label not in title:
+        raise RequestError(422, "bad_field", "title must show agent_label")
+    lines = _lines(body.get("lines"), 1, 3)
+    if len(lines) == 3 and lines[2] != FOOTER[source]:
+        raise RequestError(422, "bad_field",
+                           f"line 4 belongs to the host; a third line must be {FOOTER[source]!r}")
+    answers = body.get("answers")
+    if answers not in ANSWERS:
+        raise RequestError(422, "bad_field", f"answers must be one of {list(ANSWERS)}")
+    ttl_s = body.get("ttl_s")
+    if not _is_int(ttl_s) or ttl_s not in PROMPT_TTLS:
+        raise RequestError(422, "bad_field", f"ttl_s must be one of {list(PROMPT_TTLS)}")
+    robot = body.get("robot", False)
+    if not isinstance(robot, bool):
+        raise RequestError(422, "bad_field", "robot must be a boolean")
+    if robot != (source == "robot"):
+        raise RequestError(422, "bad_field", "robot is true exactly when source is robot")
+    plan_hash = body.get("plan_hash")
+    if robot:
+        if (not isinstance(plan_hash, str) or len(plan_hash) != 64
+                or any(c not in "0123456789abcdef" for c in plan_hash)):
+            raise RequestError(422, "bad_field", "a robot prompt needs plan_hash (64 lowercase hex)")
+        if "SIM" not in title:
+            raise RequestError(422, "bad_field", "a robot prompt title must show SIM")
+    elif plan_hash is not None:
+        raise RequestError(422, "bad_field", "plan_hash is for robot prompts only")
+    rows = [title, lines[0], lines[1] if len(lines) > 1 else "", footer(source, MAX_QUEUE - 1)]
+    try:
+        send.encode_prompt(255, rows[0], rows[1:], ttl_s=ttl_s, answers=answers)
+    except send.PromptError as exc:
+        raise RequestError(422, "too_long", str(exc))
+    return {
+        "source": source, "session_id": session_id, "agent_label": agent_label,
+        "title": title, "lines": lines[:2], "answers": answers, "ttl_s": ttl_s,
+        "robot": robot, "plan_hash": plan_hash,
+    }
+
+
+def validate_notify(body):
+    """Checks a POST /notify body. Returns a normalized dict or raises RequestError."""
+    if not isinstance(body, dict):
+        raise RequestError(400, "bad_body", "JSON body must be an object")
+    source = body.get("source")
+    if source not in NOTIFY_SOURCES:
+        raise RequestError(422, "bad_field", f"source must be one of {list(NOTIFY_SOURCES)}")
+    session_id = _line(body.get("session_id"), "session_id", 64, allow_empty=False)
+    kind = body.get("kind")
+    if kind not in ("card", "alert"):
+        raise RequestError(422, "bad_field", "kind must be card or alert")
+    title = _line(body.get("title"), "title", allow_empty=False)
+    lines = _lines(body.get("lines", []), 0, 3)
+    out = {"source": source, "session_id": session_id, "kind": kind, "title": title, "lines": lines}
+    if kind == "card":
+        slot = body.get("slot", SLOT_ROBOT if source == "robot" else SLOT_STATUS)
+        if not _is_int(slot) or not 0 <= slot <= 15:
+            raise RequestError(422, "bad_field", "slot must be 0..15")
+        if slot == SLOT_PROMPT:
+            raise RequestError(422, "bad_field", "slot 4 is reserved for the prompt fallback")
+        ttl_s = body.get("ttl_s", 15)
+        if not _is_int(ttl_s) or ttl_s not in CARD_TTL_CODES:
+            raise RequestError(422, "bad_field", "card ttl_s must be 0, 6, 15 or 60")
+        if "severity" in body:
+            raise RequestError(422, "bad_field", "severity is for alerts only")
+        out.update(slot=slot, ttl_s=ttl_s)
+    else:
+        if "slot" in body:
+            raise RequestError(422, "bad_field", "slot is for cards only")
+        severity = body.get("severity", 1)
+        if not _is_int(severity) or not 0 <= severity <= 3:
+            raise RequestError(422, "bad_field", "severity must be 0..3")
+        out.update(severity=severity)
+    if source == "robot" and not any("SIM" in s for s in [title] + lines):
+        raise RequestError(422, "bad_field", "every robot card and HUD line shows SIM")
+    return out
+
+
+def card_frames(slot, rows, ttl_code, kinds):
+    text = "\n".join(rows)
+    return _downgraded(send.CARD, slot, (ttl_code & 0x03) << 3, text, kinds)
+
+
+def card_clear_frame(slot):
+    return bytes([send.CARD, slot, send.UNKNOWN_BEARING, 0x04])
+
+
+def alert_frames(text, severity, kinds):
+    return _downgraded(send.ALERT, 0, (severity & 0x03) << 1, text, kinds)
+
+
+def _downgraded(kind, arg1, flags, text, kinds):
+    d = send.downgrade_for_kinds(kind, arg1, send.UNKNOWN_BEARING, flags, text, kinds)
+    if d is None:
+        return []
+    k, a, b, f, t, _reason = d
+    return send.frames(k, t, room=send.DEFAULT_MTU - 3, arg1=a, bearing=b, flags=f)
+
+
+class Prompt:
+    __slots__ = ("req", "nonce", "queued_at", "prompt_id", "shown_at", "mode", "slot",
+                 "answer_s", "inputs", "done", "result", "n_more")
+
+    def __init__(self, req, nonce, queued_at):
+        self.req = req
+        self.nonce = nonce
+        self.queued_at = queued_at
+        self.prompt_id = None
+        self.shown_at = None
+        self.mode = None
+        self.slot = None
+        self.answer_s = req["ttl_s"]  # set again when drawn (send.prompt_answer_s)
+        self.inputs = []  # (t, verb, modifier) for gestures.detect
+        self.done = False
+        self.result = None
+        self.n_more = 0
+
+
+class AgentHost:
+    """All pager state and rules, behind one lock. The clock is injectable for tests.
+
+    output(frames) posts wire frames to the glasses (returns True on success).
+    hold_sink(reason) sends a software HOLD request and returns the gate's JSON
+    (robot.py, W6). It is called only while a robot move is in flight.
+    """
+
+    def __init__(self, output=None, hold_sink=None, clock=time.monotonic,
+                 thresholds=gestures.DEFAULT, max_queue=MAX_QUEUE):
+        self._lock = threading.RLock()
+        self._cond = threading.Condition(self._lock)
+        self.output = output if output is not None else (lambda frames: True)
+        self.hold_sink = hold_sink
+        self.clock = clock
+        self.th = thresholds
+        self.max_queue = max_queue
+        self.link = "down"
+        self.transport = "none"
+        self.about = None
+        self.kinds = {1, 2, 3}
+        self.samples = collections.deque(maxlen=MAX_SAMPLES)  # (t, yaw_deg, pitch_deg)
+        self.queue = collections.deque()  # waiting, not yet drawn
+        self.visible = None
+        self.notes = collections.deque(maxlen=MAX_PENDING_NOTES)
+        self.next_id = 1
+        self.recent_ids = {}  # prompt_id -> (nonce, reusable_after)
+        self.seen_seq = {}  # seq -> time seen, per connection
+        self.hold_inputs = collections.deque(maxlen=32)  # (t, "HOLD", modifier)
+        self.robot_state = "idle"
+        self.robot_since = None
+        self.last_hold_at = None
+        self.gate = None
+        self.paused = False
+        self._stale_hold_sent = False
+        self._reset_pending = False
+        self.rejected_events = 0
+        self.last_rejected = None
+        self.holds_requested = []  # reasons, newest last
+        self.history = collections.deque(maxlen=64)  # finished prompt results
+
+    # ----- input from the bridge -------------------------------------------------
+
+    def on_link(self, state, transport="none"):
+        holds = []
+        with self._lock:
+            now = self.clock()
+            if state == "live":
+                if self.link != "live":
+                    self._on_connect(now, transport)
+            elif self.link == "live":
+                holds = self._on_disconnect(now)
+        self._run_holds(holds)
+
+    def on_about(self, about):
+        with self._lock:
+            self.about = about if isinstance(about, dict) else None
+            self.kinds = send.parse_about_kinds(self.about)
+            self._flush_reset()
+            self._advance(self.clock())
+
+    def on_sensors(self, yaw_deg, pitch_deg):
+        holds = []
+        with self._lock:
+            now = self.clock()
+            if self.link != "live":
+                return
+            if self.samples and now <= self.samples[-1][0]:
+                now = self.samples[-1][0] + 1e-6
+            self.samples.append((now, float(yaw_deg), float(pitch_deg)))
+            holds = self._tick(now)
+            holds += self._evaluate(now)
+        self._run_holds(holds)
+
+    def on_event(self, event_kind, label):
+        holds = []
+        with self._lock:
+            now = self.clock()
+            if self.link != "live":
+                return
+            try:
+                dec = send.decode_event(send.encode_event(event_kind, label))
+            except (ValueError, TypeError):
+                dec = None
+            if dec is None or dec.get("type") == "sound":
+                return
+            for seq, t in list(self.seen_seq.items()):
+                if now - t > DEDUPE_S:
+                    del self.seen_seq[seq]
+            if dec["seq"] in self.seen_seq:
+                return  # duplicate within 5 s
+            self.seen_seq[dec["seq"]] = now
+            holds = self._tick(now)
+            verb, modifier = dec["verb"], dec["modifier"]
+            if verb == "HOLD":
+                if modifier in ("long", "triple", "shake"):
+                    self.hold_inputs.append((now, "HOLD", modifier))
+            else:
+                v = self.visible
+                entry = self.recent_ids.get(dec["prompt_id"])
+                if v is None or dec["prompt_id"] != v.prompt_id or entry is None or entry[0] != v.nonce:
+                    # An answer for a prompt that is not the visible one: drop
+                    # the event, keep the visible prompt up.
+                    self.rejected_events += 1
+                    self.last_rejected = "nonce_mismatch"
+                    log.info("dropped %s for prompt %s: nonce_mismatch", verb, dec["prompt_id"])
+                elif verb == "DENY":
+                    self._end(v, "deny", "denied", now, gesture=modifier or "deny")
+                elif modifier in ("tap", "nod"):
+                    v.inputs.append((now, "APPROVE", modifier))
+            holds += self._evaluate(now)
+        self._run_holds(holds)
+
+    # ----- robot session (robot.py, W6) -------------------------------------------
+
+    def set_robot_state(self, state):
+        """idle -> precheck -> dry_run -> card_shown -> executing -> result -> idle."""
+        if state not in ROBOT_STATES:
+            raise ValueError(f"robot state must be one of {ROBOT_STATES}")
+        with self._lock:
+            was = self._robot_session()
+            self.robot_state = state
+            self._note_robot_session(was, self.clock())
+
+    def set_gate(self, gate):
+        """Records robot.py's last gate pre-check for /state."""
+        with self._lock:
+            self.gate = dict(gate) if gate is not None else None
+
+    # ----- agent API ------------------------------------------------------------
+
+    def submit(self, req):
+        """Queues a validated prompt. Returns the Prompt (maybe already finished)."""
+        with self._lock:
+            now = self.clock()
+            p = Prompt(req, secrets.token_hex(8), now)
+            holds = self._tick(now)
+            if not self._live(now):
+                self._finish(p, "no_decision", "not_live", now)
+            else:
+                if len(self.queue) + (1 if self.visible else 0) >= self.max_queue:
+                    raise QueueFull()
+                self.queue.append(p)
+                self._advance(now)
+        self._run_holds(holds)
+        return p
+
+    def wait(self, p, timeout):
+        """Waits up to `timeout` s for a result. Ticks the clock while waiting."""
+        holds = []
+        with self._lock:
+            if not p.done:
+                self._cond.wait(timeout)
+            if not p.done:
+                holds = self._tick(self.clock())
+        self._run_holds(holds)
+        return p.done
+
+    def cancel(self, p, reason="cancelled"):
+        with self._lock:
+            if not p.done:
+                self._end(p, "deny", reason, self.clock())
+
+    def notify(self, req):
+        with self._lock:
+            holds = self._tick(self.clock())
+        self._run_holds(holds)
+        with self._lock:
+            now = self.clock()
+            if not self._live(now):
+                return {"queued": False, "shown": False, "reason": "not_live"}
+            if req["kind"] == "card":
+                frames = card_frames(req["slot"], [req["title"]] + req["lines"],
+                                     CARD_TTL_CODES[req["ttl_s"]], self.kinds)
+            else:
+                text = " | ".join([req["title"]] + req["lines"])
+                frames = alert_frames(text, req["severity"], self.kinds)
+            if self.visible is not None:
+                self.notes.append(frames)  # never displace a visible prompt
+                return {"queued": True, "shown": False}
+            ok = self._send(frames)
+            return {"queued": False, "shown": bool(ok)} if ok else \
+                {"queued": False, "shown": False, "reason": "host_error"}
+
+    def tick(self):
+        with self._lock:
+            holds = self._tick(self.clock())
+        self._run_holds(holds)
+
+    def state(self):
+        with self._lock:
+            now = self.clock()
+            age = self._sensors_age(now)
+            rate = self._rate()
+            v = self.visible
+            robot = self._robot_session()
+            return {
+                "version": VERSION,
+                "link": self.link,
+                "transport": self.transport,
+                "about": self.about,
+                "kinds": sorted(self.kinds),
+                "prompt_mode": send.prompt_mode(self.kinds),
+                "sensors_fresh": self._fresh(now),
+                "sensors_age_ms": None if age is None else int(age * 1000),
+                "sensor_rate_hz": None if rate is None else round(rate, 2),
+                "queue_depth": len(self.queue) + (1 if v else 0),
+                "visible_prompt": None if v is None else {
+                    "prompt_id": v.prompt_id, "nonce": v.nonce, "source": v.req["source"],
+                    "shown_at_ms": int(v.shown_at * 1000), "ttl_s": v.req["ttl_s"],
+                    "answer_s": v.answer_s, "mode": v.mode,
+                },
+                "robot_session": robot,
+                "move_in_flight": self._move_in_flight(),
+                "hold_armed": robot,
+                "gate": self.gate,
+                "paused": self.paused,
+                "rejected_events": self.rejected_events,
+            }
+
+    # ----- internals (call with the lock held) -----------------------------------
+
+    def _send(self, frames):
+        if not frames:
+            return True
+        self._flush_reset()  # the reconnect reset always goes first
+        try:
+            return bool(self.output(list(frames)))
+        except Exception as exc:  # the bridge is down or refused
+            log.warning("frame output failed: %s", exc)
+            return False
+
+    def _on_connect(self, now, transport):
+        self.link = "live"
+        self.transport = transport if transport in ("ble", "sim") else "none"
+        self.next_id = 1
+        self.recent_ids.clear()
+        self.seen_seq.clear()
+        self.samples.clear()
+        self.hold_inputs.clear()
+        self.paused = False
+        self._stale_hold_sent = False
+        self._end_all("link_lost", now)
+        # Sent when About arrives (the bridge sends link, then about), or
+        # before the first frame of this connection at the latest.
+        self._reset_pending = True
+
+    def _flush_reset(self):
+        # Run once per connection, with the kinds known at the time.
+        if self._reset_pending and self.link == "live":
+            self._reset_pending = False
+            frames = send.reconnect_reset_frames(self.kinds)
+            if send.CARD in self.kinds:
+                # Slot 5 may still hold a robot prompt from the last connection.
+                frames.append(card_clear_frame(SLOT_ROBOT))
+            self._send(frames)
+
+    def _on_disconnect(self, now):
+        holds = []
+        if self._move_in_flight():
+            holds.append("glasses_link_lost")
+        self.link = "down"
+        self.transport = "none"
+        self._end_all("link_lost", now)
+        self.notes.clear()
+        return holds
+
+    def _end_all(self, reason, now):
+        if self.visible is not None:
+            self._end(self.visible, "deny", reason, now, advance=False)
+        while self.queue:
+            self._end(self.queue[0], "deny", reason, now, advance=False)
+
+    def _sensors_age(self, now):
+        return None if not self.samples else max(0.0, now - self.samples[-1][0])
+
+    def _rate(self):
+        recent = list(self.samples)[-20:]
+        if len(recent) < 2:
+            return None
+        span = recent[-1][0] - recent[0][0]
+        return (len(recent) - 1) / span if span > 0 else None
+
+    def _fresh(self, now):
+        if self.link != "live":
+            return False
+        age = self._sensors_age(now)
+        if age is None:
+            return False
+        rate = self._rate()
+        limit = max(1.0, 3.0 / rate) if rate else 1.0
+        return age <= limit
+
+    def _live(self, now):
+        return self.link == "live" and self._fresh(now)
+
+    def _robot_session(self):
+        v = self.visible
+        return self.robot_state in ROBOT_SESSION_STATES or bool(v is not None and v.req["robot"])
+
+    def _move_in_flight(self):
+        return self.robot_state == "executing"
+
+    def _note_robot_session(self, was, now):
+        if not was and self._robot_session():
+            # A HOLD gesture made before the session started never counts.
+            self.robot_since = now
+        elif was and not self._robot_session():
+            self.robot_since = None
+
+    def _tick(self, now):
+        holds = []
+        for p in list(self.queue):
+            if now - p.queued_at >= p.req["ttl_s"]:
+                self._end(p, "deny", "ttl", now, advance=False)  # never drawn: no_decision
+        v = self.visible
+        if v is not None and now - v.shown_at >= v.answer_s:
+            self._end(v, "deny", "ttl", now, advance=False)
+        if self.link == "live" and not self._fresh(now):
+            if self._move_in_flight() and not self._stale_hold_sent:
+                self._stale_hold_sent = True
+                holds.append("glasses_sensors_stale")
+            if self.visible is not None or self.queue:
+                self._end_all("stale_sensors", now)
+            if not self.paused and self.samples:
+                self.paused = True
+                self._send(card_frames(SLOT_STATUS, ["PAUSED", "sensors stale"], 0, self.kinds))
+        elif self.paused and self._fresh(now):
+            self.paused = False
+            self._stale_hold_sent = False
+            self._send([card_clear_frame(SLOT_STATUS)])
+        self._advance(now)
+        return holds
+
+    def _alloc_id(self, now):
+        for _ in range(255):
+            pid = self.next_id
+            self.next_id = pid % 255 + 1
+            entry = self.recent_ids.get(pid)
+            if entry is None or entry[1] <= now:
+                return pid
+        return None
+
+    def _advance(self, now):
+        if self.visible is not None or not self._live(now):
+            return
+        self._flush_reset()
+        while self.visible is None and self.queue:
+            p = self.queue.popleft()
+            if not self._show(p, now):
+                return
+        if self.visible is None:
+            while self.notes:
+                self._send(self.notes.popleft())
+
+    def _show(self, p, now):
+        pid = self._alloc_id(now)
+        if pid is None:
+            self.queue.appendleft(p)  # every id is still reserved; try again later
+            return False
+        req = p.req
+        was = self._robot_session()
+        p.n_more = len(self.queue)
+        rows = [req["lines"][0], req["lines"][1] if len(req["lines"]) > 1 else "",
+                footer(req["source"], p.n_more)]
+        mode, frames = send.prompt_frames(pid, req["title"], rows, self.kinds,
+                                          ttl_s=req["ttl_s"], answers=req["answers"])
+        slot = None
+        if mode == "card4":
+            slot = SLOT_PROMPT
+            if req["robot"]:
+                slot = SLOT_ROBOT  # robot proposals live in card slot 5
+                ttl_code = send.card_prompt_ttl(req["ttl_s"])[0]
+                frames = card_frames(SLOT_ROBOT, [req["title"]] + rows, ttl_code, self.kinds)
+        p.prompt_id, p.shown_at, p.mode, p.slot = pid, now, mode, slot
+        # Answers count only while the prompt is still drawn on the glasses.
+        p.answer_s = send.prompt_answer_s(mode, req["ttl_s"])
+        self.recent_ids[pid] = (p.nonce, now + req["ttl_s"] + ID_REUSE_GRACE_S)
+        self.visible = p
+        self._note_robot_session(was, now)
+        if not self._send(frames):
+            # It may or may not be on the glasses: treat it as shown and deny.
+            self._end(p, "deny", "host_error", now)
+        return True
+
+    def _clear_frames(self, p):
+        if p.mode == "kind8":
+            return [send.encode_prompt_clear(p.prompt_id)]
+        if p.mode == "card4":
+            return [card_clear_frame(p.slot)]
+        return []
+
+    def _end(self, p, decision, reason, now, gesture=None, advance=True):
+        if p.done:
+            return
+        was = self._robot_session()
+        if p is self.visible:
+            self.visible = None
+            if self.link == "live":
+                self._send(self._clear_frames(p))
+        elif p in self.queue:
+            self.queue.remove(p)
+        self._finish(p, decision, reason, now, gesture)
+        self._note_robot_session(was, now)
+        if advance:
+            self._advance(now)
+
+    def _finish(self, p, decision, reason, now, gesture=None):
+        shown = p.shown_at is not None
+        if decision != "allow":
+            # Drawn: anything but an approval denies. Never drawn: no decision,
+            # so the caller falls through (the terminal handles it).
+            decision = "deny" if shown else "no_decision"
+        p.result = {
+            "decision": decision,
+            "reason": reason,
+            "shown": shown,
+            "prompt_id": p.prompt_id,
+            "nonce": p.nonce,
+            "queued_ms": int(((p.shown_at if shown else now) - p.queued_at) * 1000),
+            "shown_ms": int((now - p.shown_at) * 1000) if shown else None,
+            "gesture": gesture,
+        }
+        p.done = True
+        self.history.append(dict(p.result, source=p.req["source"]))
+        self._cond.notify_all()
+
+    def _evaluate(self, now):
+        """Runs the gesture rules on the fresh window. Returns HOLD reasons to send."""
+        if not self._live(now):
+            return []
+        v = self.visible
+        robot = self._robot_session()
+        shown_at = v.shown_at if (v is not None and v.req["answers"] == "approve_deny") else None
+        hold_inputs = [h for h in self.hold_inputs if now - h[0] <= SENSOR_WINDOW_S]
+        if shown_at is None and not robot and not hold_inputs:
+            return []
+        window = [s for s in self.samples if now - s[0] <= SENSOR_WINDOW_S]
+        inputs = (list(v.inputs) if v is not None else []) + hold_inputs
+        res = gestures.detect(window, inputs=inputs, prompt_shown_at=shown_at,
+                              robot_session=robot, thresholds=self.th)
+        holds = []
+        if res.holds:
+            new = [h for h in res.holds
+                   if self.robot_since is not None and h[0] >= self.robot_since
+                   and (self.last_hold_at is None or h[0] > self.last_hold_at)]
+            if new:
+                self.last_hold_at = max(h[0] for h in res.holds)
+                gesture = new[0][1]
+                if self._move_in_flight():
+                    holds.append(HOLD_REASONS.get(gesture, "glasses_hold"))
+                else:
+                    self._robot_card(["SIM HOLD", "NO MOVE IN FLIGHT", "nothing sent"], 1,
+                                     defer=False)
+            return holds  # a HOLD never answers a prompt, and it beats approval
+        if v is not None and shown_at is not None and res.approvals:
+            # detect() already counts only nods that start 1 s after shown_at.
+            self._end(v, "allow", "approved", now, gesture=res.approvals[0][1])
+        return holds
+
+    def _run_holds(self, reasons):
+        """Sends HOLD requests outside the lock, then the alert (HOLD first)."""
+        for reason in reasons:
+            resp, err = None, None
+            with self._lock:
+                self.holds_requested.append(reason)
+            if self.hold_sink is None:
+                err = "no hold sink"
+            else:
+                try:
+                    resp = self.hold_sink(reason)
+                except Exception as exc:  # report, never retry blindly
+                    err = str(exc) or exc.__class__.__name__
+            with self._lock:
+                if err is not None:
+                    log.warning("HOLD not confirmed (%s): %s", reason, err)
+                    self._send(alert_frames("HOLD NOT SENT", 3, self.kinds))
+                    self._robot_card(["SIM HOLD", "NOT SENT", err[:LINE_MAX], "not an E-stop"], 0)
+                    continue
+                self._send(alert_frames("HOLD SENT", 3, self.kinds))
+                if isinstance(resp, dict) and resp.get("hold_latched") is True:
+                    self._send(alert_frames("HOLD CONFIRMED", 3, self.kinds))
+                    rows = ["SIM HOLD", "CONFIRMED BY GATE", "software hold,", "not an E-stop"]
+                else:
+                    rows = ["SIM HOLD", "NOT CONFIRMED", "check the gate", "not an E-stop"]
+                self._robot_card(rows, 0)
+
+    def _robot_card(self, rows, ttl_code, defer=True):
+        """Draws a card in slot 5 without covering a prompt that is drawn there.
+
+        In the Card fallback a robot prompt lives in slot 5 and can still be
+        answered, so a notice must not replace it. Then the notice goes out
+        as an Alert overlay (the prompt stays in its slot underneath), and,
+        with `defer`, the card itself waits until the prompt ends.
+        """
+        v = self.visible
+        if v is not None and v.mode == "card4" and v.slot == SLOT_ROBOT:
+            self._send(alert_frames(" ".join(r for r in rows[:2] if r), 1, self.kinds))
+            if defer:
+                self.notes.append(card_frames(SLOT_ROBOT, rows, ttl_code, self.kinds))
+            return
+        self._send(card_frames(SLOT_ROBOT, rows, ttl_code, self.kinds))
+
+
+# ----- HTTP ---------------------------------------------------------------------
+
+def _client_gone(sock):
+    try:
+        readable, _, _ = select.select([sock], [], [], 0)
+        if not readable:
+            return False
+        return sock.recv(1, socket.MSG_PEEK) == b""
+    except (OSError, ValueError):
+        return True
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version = "agent-host/" + VERSION
+
+    def log_message(self, fmt, *args):
+        log.debug("%s %s", self.address_string(), fmt % args)
+
+    def _json(self, status, obj, close=False):
+        body = json.dumps(obj, separators=(",", ":")).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        if close:
+            self.send_header("Connection", "close")
+            self.close_connection = True
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _error(self, status, code, message):
+        # The body may be unread; close so it is never parsed as a request.
+        self._json(status, {"error": message, "code": code}, close=True)
+
+    def _browser(self):
+        # agent-host has no browser clients.
+        if self.headers.get("Origin") is not None or self.headers.get("Sec-Fetch-Site") is not None:
+            self._error(403, "browser_refused", "agent-host accepts no browser requests")
+            return True
+        return False
+
+    def do_GET(self):
+        if self._browser():
+            return
+        path = urlsplit(self.path).path
+        if path == "/state":
+            self._json(200, self.server.core.state())
+            return
+        self._error(404, "not_found", f"unknown endpoint {path}")
+
+    def do_OPTIONS(self):
+        self._error(403, "browser_refused", "agent-host accepts no browser requests")
+
+    def do_POST(self):
+        if self._browser():
+            return
+        path = urlsplit(self.path).path
+        robot = getattr(self.server, "robot", None)
+        if path not in ("/prompt", "/notify") and not (path == ROBOT_PATH and robot is not None):
+            self._error(404, "not_found", f"unknown endpoint {path}")
+            return
+        ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if ctype != "application/json":
+            self._error(415, "unsupported_media_type", "Content-Type must be application/json")
+            return
+        try:
+            length = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            self._error(411, "length_required", "Content-Length is required")
+            return
+        if length < 0 or length > MAX_BODY_BYTES:
+            self._error(413, "too_large", f"body must be at most {MAX_BODY_BYTES} bytes")
+            return
+        try:
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            self._error(400, "bad_json", "body is not valid JSON")
+            return
+        try:
+            if path == "/notify":
+                self._json(200, self.server.core.notify(validate_notify(body)))
+            elif path == ROBOT_PATH:
+                self._robot_plan(robot, body)
+            else:
+                self._prompt(validate_prompt(body))
+        except RequestError as exc:
+            self._error(exc.status, exc.code, exc.message)
+
+    def _robot_plan(self, robot, body):
+        # Only with --robot. The wearer still has to approve the SIM card.
+        try:
+            out = robot.propose(body)
+        except ValueError as exc:  # robot.PlanError
+            raise RequestError(422, "bad_plan", str(exc))
+        if out.get("status") == "busy":
+            raise RequestError(409, "busy", out["reason"])
+        try:
+            self._json(200, out)
+        except OSError:
+            pass
+
+    def _prompt(self, req):
+        core = self.server.core
+        try:
+            p = core.submit(req)
+        except QueueFull:
+            self._error(503, "queue_full", f"at most {core.max_queue} prompts may wait")
+            return
+        while not core.wait(p, WAIT_SLICE_S):
+            if self.server.stopping.is_set():
+                core.cancel(p, "host_error")
+            elif _client_gone(self.connection):
+                core.cancel(p, "cancelled")
+        try:
+            self._json(200, p.result)
+        except OSError:
+            pass  # the caller is gone; the prompt already ended as cancelled
+
+
+class AgentHostServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+    address_family = socket.AF_INET
+
+    def __init__(self, address, core, robot=None):
+        self.core = core
+        self.robot = robot  # robot.RobotPlugin, only with --robot
+        self.stopping = threading.Event()
+        super().__init__(address, Handler)
+
+
+def make_server(core, host=BIND_HOST, port=BIND_PORT, robot=None):
+    """The only way to bind. Refuses every address except 127.0.0.1."""
+    if host != BIND_HOST:
+        raise ValueError("agent-host binds 127.0.0.1 only")
+    return AgentHostServer((BIND_HOST, port), core, robot)
+
+
+# ----- bridge client ------------------------------------------------------------
+
+def parse_sse(lines):
+    """Yields (event_name, data_str) from an iterable of SSE text lines."""
+    name, data = None, []
+    for raw in lines:
+        line = raw.rstrip("\r\n")
+        if not line:
+            if data:
+                yield (name or "message", "\n".join(data))
+            name, data = None, []
+            continue
+        if line.startswith(":"):
+            continue
+        field, _, value = line.partition(":")
+        value = value[1:] if value.startswith(" ") else value
+        if field == "event":
+            name = value
+        elif field == "data":
+            data.append(value)
+
+
+def dispatch(core, name, data):
+    """Feeds one /input SSE event to the core. Bad data is dropped."""
+    try:
+        d = json.loads(data)
+    except ValueError:
+        return
+    if not isinstance(d, dict):
+        return
+    if name == "link" and d.get("state") in ("live", "down"):
+        core.on_link(d["state"], d.get("transport", "none"))
+    elif name == "about":
+        core.on_about(d.get("about"))
+    elif name == "sensors" and _is_int(d.get("yaw_cd")) and _is_int(d.get("pitch_cd")):
+        core.on_sensors(d["yaw_cd"] / 100.0, d["pitch_cd"] / 100.0)
+    elif name == "event" and _is_int(d.get("event_kind")) and isinstance(d.get("label"), str):
+        core.on_event(d["event_kind"], d["label"])
+
+
+def _loopback_url(url):
+    parts = urlsplit(url)
+    if parts.scheme != "http" or parts.hostname not in LOOPBACK_NAMES:
+        raise ValueError("the bridge must be an http:// loopback URL")
+    return parts.hostname, parts.port or 80
+
+
+class BridgeOutput:
+    """Posts frames to <bridge>/frame."""
+
+    def __init__(self, url):
+        self.host, self.port = _loopback_url(url)
+
+    def __call__(self, frames):
+        body = json.dumps({"frames": [f.hex() for f in frames]}).encode("utf-8")
+        conn = http.client.HTTPConnection(self.host, self.port, timeout=2)
+        try:
+            conn.request("POST", "/frame", body=body, headers={"Content-Type": "application/json"})
+            resp = conn.getresponse()
+            resp.read()
+            return resp.status == 200
+        finally:
+            conn.close()
+
+
+def run_bridge_input(core, url, stop):
+    """Reads <bridge>/input until `stop` is set. A dropped stream is link down."""
+    host, port = _loopback_url(url)
+    while not stop.is_set():
+        conn = http.client.HTTPConnection(host, port, timeout=20)
+        try:
+            conn.request("GET", "/input", headers={"Accept": "text/event-stream"})
+            resp = conn.getresponse()
+            if resp.status != 200:
+                raise OSError(f"/input returned {resp.status}")
+            lines = (raw.decode("utf-8", "replace") for raw in iter(resp.fp.readline, b""))
+            for name, data in parse_sse(lines):
+                dispatch(core, name, data)
+                if stop.is_set():
+                    break
+        except (OSError, http.client.HTTPException) as exc:
+            log.info("bridge input: %s", exc)
+        finally:
+            conn.close()
+        core.on_link("down")
+        stop.wait(1.0)
+
+
+def build_parser():
+    p = argparse.ArgumentParser(
+        description="agent-host for the draft 0.6 pager. Binds 127.0.0.1:8773 only.")
+    p.add_argument("--bridge", default=DEFAULT_BRIDGE,
+                   help="hosts/sim/bridge.py URL, loopback only (default %(default)s)")
+    p.add_argument("--robot", action="store_true",
+                   help="load robot.py: POST /robot/plan and the HOLD sink (SIM only)")
+    p.add_argument("--gate", default="http://127.0.0.1:8785",
+                   help="robot-gate URL for --robot, loopback only (default %(default)s)")
+    p.add_argument("-v", "--verbose", action="store_true")
+    return p
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
+                        format="%(asctime)s agent-host %(levelname)s %(message)s")
+    try:
+        output = BridgeOutput(args.bridge)
+    except ValueError as exc:
+        sys.exit(str(exc))
+    # The hold sink comes from robot.py, only with --robot. Without it a HOLD
+    # shows HOLD NOT SENT on the glasses and nothing reaches any gate.
+    core = AgentHost(output=output)
+    plugin = None
+    if args.robot:
+        # robot.py imports agent_host; give it this module, not a second copy.
+        sys.modules.setdefault("agent_host", sys.modules[__name__])
+        import robot  # noqa: E402
+        try:
+            plugin = robot.RobotPlugin(core, robot.GateClient(args.gate)).attach()
+        except ValueError as exc:
+            sys.exit(str(exc))
+    server = make_server(core, robot=plugin)
+    stop = threading.Event()
+    threading.Thread(target=run_bridge_input, args=(core, args.bridge, stop), daemon=True).start()
+
+    def ticker():
+        while not stop.wait(0.1):
+            core.tick()
+
+    threading.Thread(target=ticker, daemon=True).start()
+    log.info("listening on http://%s:%d (bridge %s)", *server.server_address, args.bridge)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        stop.set()
+        server.stopping.set()
+        server.shutdown()
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

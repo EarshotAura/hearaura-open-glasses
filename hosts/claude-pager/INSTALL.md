@@ -1,0 +1,87 @@
+# Trying the pager in a test project
+
+These steps add the hooks to **one test project only**. Do not put them in
+`~/.claude/settings.json` until the test week is over.
+
+## 1. Make a test project
+
+```bash
+mkdir -p ~/projects/pager-test/.claude
+cd ~/projects/pager-test
+git init -q
+```
+
+## 2. Add the hooks (project scope)
+
+Copy [`settings.example.json`](settings.example.json) to
+`~/projects/pager-test/.claude/settings.json` and replace
+`/ABSOLUTE/PATH/TO/hearaura-open-glasses` with the real path of your
+checkout, for example:
+
+```bash
+sed "s#/ABSOLUTE/PATH/TO/hearaura-open-glasses#$HOME/projects/hearaura-open-glasses#" \
+  ~/projects/hearaura-open-glasses/hosts/claude-pager/settings.example.json \
+  > ~/projects/pager-test/.claude/settings.json
+```
+
+If the project already has a `.claude/settings.json`, merge the `hooks`
+block by hand instead of overwriting it.
+
+What the settings do:
+
+- `PreToolUse` (every tool, `onFailure: block`): `guard-hook.py`.
+- `PermissionRequest` (Bash, `timeout: 150`): `pager-hook.py`. 150 s is
+  above the hook's own 140 s limit, so the hook always answers before
+  Claude Code kills it.
+- `Notification`, `Stop`, `PostToolUseFailure` (Bash): `notify-hook.py`.
+
+## 3. Start the simulator and agent-host
+
+```bash
+python3 ~/projects/hearaura-open-glasses/hosts/sim/bridge.py --sim
+# open the printed http://127.0.0.1:8765/#t=<token> URL in your desktop browser
+python3 ~/projects/hearaura-open-glasses/hosts/agent-host/agent_host.py
+```
+
+On the Pi, open the bridge page from your desktop over
+`ssh -L 8765:127.0.0.1:8765`. In the Agent Input panel, Nod then Tap
+approves. The panel has no deny button yet: to deny, let the 30 s TTL run
+out (that denies) or answer at the terminal.
+
+## 4. Start Claude Code in the test project
+
+```bash
+cd ~/projects/pager-test
+claude --setting-sources project
+```
+
+`--setting-sources project` is needed for now. The enabled graft-robotics
+plugin (0.6.3) has a PreToolUse hook that answers `allow` for every Bash,
+Write and Edit call it does not flag, so the permission prompt, and with it
+the pager, never fires. The flag leaves user settings and that plugin out of
+this one session. Disabling the plugin for this project instead is your
+call; it has not been tested.
+
+The first interactive start in a new folder asks you to trust it.
+
+## 5. What to expect
+
+- A short Bash command (at most 42 characters, plus a `cwd:` marker that
+  fits) shows on the glasses with `TERMINAL ALSO LIVE`. Nod, then tap
+  within 2 s, at least 1 s after it appears, to allow. The terminal dialog
+  may also be live; answer on either side.
+- Long commands and other tools show a `SEE SCREEN` card and are answered
+  at the terminal only.
+- With the glasses not live (simulator tab closed, agent-host stopped), the
+  terminal handles everything as usual.
+- Any tool call that mentions the gate port `:8785`, arm, promote, release,
+  estop clear, the clear token, `live_hardware` or Bob's live flags is
+  denied by the guard. Agents reach the gate only through agent-host.
+
+## Removing it
+
+Delete the `hooks` block (or the whole file) from
+`~/projects/pager-test/.claude/settings.json`.
+
+HOLD and the pager are software with no PL or SIL credit. They are not an
+emergency stop and never replace the hardwired one.
