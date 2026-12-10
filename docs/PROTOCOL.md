@@ -400,7 +400,11 @@ machine. `tests/test_protocol.c` exercises all frame kinds, unknown-kind
 isolation, multi-frame chunking, alert TTLs, card glance hysteresis, and
 radar parsing: `cc -O2 -o test_protocol tests/test_protocol.c && ./test_protocol`.
 `tests/test_send.py` covers the draft 0.6 encoders and decoders in
-`hosts/python/send.py`. `sh tests/run_all.sh` runs every suite (C, node and
+`hosts/python/send.py`. `tests/test_gestures.py` covers the nod and shake
+detector in `hosts/python/gestures.py`, including a false-positive suite of
+synthetic conversational scanning (lip-reading turns between speakers,
+radar glances, small listener nods) that must give zero approvals and zero
+HOLDs. Its thresholds are tuned on synthetic traces only. `sh tests/run_all.sh` runs every suite (C, node and
 Python, stdlib only) and must report 0 failures.
 The caption and sensor byte formats are pinned by unit tests in the HearAura
 app. As of this writing the link has not been exercised on real hardware. If
