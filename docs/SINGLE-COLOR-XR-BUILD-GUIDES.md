@@ -154,3 +154,62 @@ For per-speaker color-coded spatial captions (`#70B5FF`, `#4ADE80`, `#FBBF24`, `
 ```
 *(Swap Line 1 to `1,1597-113991115-ND` if you want the XIAO ESP32S3 Sense camera; swap Line 2 to `1,1528-684-ND` for compact `0.96"` or `1,1528-1431-ND` for `1.5"`.)*
 
+---
+
+## 6. Wheelchair Multimodal Assistive & Neuro XR Glasses (`recipes/assistive-neuro-xr-wheelchair/recipe.json`)
+
+The penultimate assistive communication XR build for wheelchair users who benefit from **multiple independent, fatigue-resistant communication channels** in one modular glasses + collar/headrest pod system.
+
+### 7 Built-In Communication & Intent Modalities
+
+| Modality | DigiKey Hardware | Best When |
+|---|---|---|
+| **1. Head Aim, Dwell & Micro-Nods** | `BNO085` 9-DOF IMU (`1528-4754-ND`) | Hands-free cursor selection and subtle yes/no confirmation |
+| **2. Contactless Left/Right Blink & Wink** | `2x VCNL4040` IR Prox + Lux (`1528-4161-ND`) | Zero-gel, zero-electrode rapid wink/blink selection + automatic screen dimming |
+| **3. Sip-and-Puff Breath Switch** | `MPRLS` 0-25 PSI Ported Sensor (`1528-2713-ND`) + food-grade `3/32"` silicone straw | Classic wheelchair standard (4 states: soft sip, hard sip, soft puff, hard puff); works with eyes closed |
+| **4. Surface EOG / Alpha-EEG + Lead-Off Safety** | `SparkFun AD8232` (`1568-12650-ND`) + `1568-12970-ND` cable + `2x 1568-12969-ND` Ag/AgCl pads -> `ADS1115` (`1528-1085-ND`) | Deliberate eye-glance EOG & forehead alpha-EEG experiments with instant hardware `LO+/LO-` fail-closed `ABSTAIN` |
+| **5. Surface Muscle EMG (Jaw / Brow / Cheek)** | `Seeed Grove EMG` (`1597-1070-ND`) -> `ADS1115` (`1528-1085-ND`) | Sub-120 ms silent selection from subtle micro-contractions |
+| **6. Universal `3.5 mm` Wheelchair Ability Switch + Temple Tap** | `Same Sky SJ1-3523N` (`CP1-3523N-ND`) + `AT42QT1010` (`1528-1782-ND`) -> `AW9523` (`1528-4886-ND`) | Direct plug-in for existing Ablenet Jelly Bean, Spec, chin, or headrest switches |
+| **7. Whisper Stereo Mics + Local AAC Voice Speaker + Silent Haptics** | `2x ICS-43434` (`1528-6049-ND`) + `MAX98357A` (`1528-1696-ND`, MPN `3006`) + `8 Ohm 1W` Speaker (`1528-4227-ND`) + `DRV2605L` (`1528-1346-ND`) + Coin Motor (`1528-1177-ND`) | Captures faint speech and room speaker DOA, speaks chosen AAC phrases aloud locally, and confirms selections privately behind the ear |
+
+> **Mandatory Safety Rules:**
+> - **Battery-Only Isolated Operation:** Never connect USB-C or any wall/wheelchair charger while EOG/EEG/EMG electrodes touch skin.
+> - **Non-Medical & `0 PL/SIL`:** Open assistive research/communication hardware only. Any robotics intent integration carries `0 PL/SIL` and must stay behind deterministic gating and a hardwired **ISO 13850 E-stop**.
+> - **8-Channel Around-Ear EEG Upgrade (Off-DigiKey):** Pair a battery-powered **PiEEG IronBCI (`TI ADS1299` 8-ch 24-bit 250 Hz BLE, `$420`) + Open-cEEGrid flexible around-ear arrays (`~$100 to $200`)** over OpenGlasses Neuro BLE when stepping up to full Auditory Attention Decoding (AAD).
+
+### Wheelchair Multimodal Assistive XR DigiKey Fast Add CSV (`$292.00` live DigiKey total, 27 lines / 37 units)
+
+*(Saved DigiKey List: https://www.digikey.com/en/mylists/list/2D7LPA61MF. See [`PINOUTS.md`](PINOUTS.md#8-wheelchair-multimodal-assistive--neuro-xr-variant-assistive-neuro-xr-wheelchair) for the zero-conflict `PCA9548A` 8-channel I2C map, full-duplex I2S wiring, and `AW9523` fail-closed `LO+/LO-` pinout.)*
+
+```csv
+1,1597-113991114-ND
+1,1528-1198-ND
+1,1528-4754-ND
+1,1528-5626-ND
+1,1528-1085-ND
+1,1568-12650-ND
+1,1568-12970-ND
+2,1568-12969-ND
+1,1597-1070-ND
+1,1528-2713-ND
+2,1528-4161-ND
+2,1528-6049-ND
+1,1528-1696-ND
+1,1528-4227-ND
+1,1528-4886-ND
+1,CP1-3523N-ND
+1,1528-1782-ND
+1,1528-1346-ND
+1,1528-1177-ND
+1,1528-1838-ND
+1,1528-5580-ND
+1,1528-261-ND
+1,1528-1862-ND
+6,1528-4399-ND
+2,1528-4210-ND
+1,1528-4209-ND
+2,1528-2692-ND
+```
+*(Order food-grade `2.5 mm` / `3/32"` ID silicone tubing separately for the MPRLS sip-and-puff straw, plus your preferred optics kit. Swap Line 2 to `1,1528-684-ND` `0.96"` RGB OLED or `1,1528-1431-ND` `1.5"` RGB OLED if `1528-1198-ND` sells out.)*
+
+

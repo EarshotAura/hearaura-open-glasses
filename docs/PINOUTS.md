@@ -158,3 +158,57 @@ For the **Multi-Color RGB OLED XR Glasses** (`recipes/multi-color-xr-rgb/recipe.
 | `AW9523 P1` | I2C `0x58` | `AT42QT1010 OUT` | Capacitive temple tap (with 14 spare GPIOs remaining on `AW9523`) |
 | `3V3` / `GND` | Power | `OLED 3Vo/VIN` + `GND` | Tie OLED `VIN` to `3V3` (`SSD1351`/`SSD1331` breakouts include onboard boost regulator for OLED panel voltage) |
 
+---
+
+## 8. Wheelchair Multimodal Assistive & Neuro XR Variant (`assistive-neuro-xr-wheelchair`)
+
+Designed for wheelchair users who need redundant, low-fatigue communication channels (head aim, optical eye blink/wink, sip-and-puff breath, EOG/alpha-EEG, jaw/brow EMG, universal `3.5 mm` wheelchair ability switch, stereo voice mics, local AAC spoken audio, and silent temple haptics).
+
+> **CRITICAL ELECTRICAL & NON-MEDICAL SAFETY RULES:**
+> 1. **Strictly Isolated Battery Power Only:** Whenever `AD8232` or `Grove EMG` electrodes touch skin, the device MUST run **exclusively on its internal `3.7V` protected LiPo battery (`1528-1838-ND`)**. **NEVER plug in USB-C, a laptop, a wheelchair charger, or any mains-powered supply while electrodes are attached to a person.**
+> 2. **Non-Medical & `0 PL/SIL`:** This is open assistive communication and human-intent research hardware, not a medical device. When paired with shared-autonomy robotics (such as Graft Robotics), all biosignal and intent streams carry **`0 PL/SIL`** credit and can only propose or confirm bounded actions behind deterministic gating, physical guarding, and an immediately reachable hardwired **ISO 13850 E-stop**.
+> 3. **Fail-Closed Electrode Lead-Off (`ABSTAIN`):** `AD8232 LO+` and `LO-` wire directly to `AW9523 P3` and `P4`. If any electrode lifts or disconnects, firmware immediately displays `ELECTRODE OFF (ABSTAIN)` and suppresses biosignal triggers instead of firing on floating noise.
+
+### 8.1 Split Weight Architecture (Featherlight Frame + Headrest/Collar Pod)
+
+- **On the Glasses Frame (Featherlight):** `1.27"` RGB OLED + optics, `BNO085` IMU, `2x VCNL4040` optical blink/lux sensors (aimed at left/right brow or lower eyelid), `2x ICS-43434` mics, `DRV2605L` + `10 mm` coin haptic motor, `AT42QT1010` temple tap.
+- **In the Collar-Clip or Wheelchair Headrest Pod:** `XIAO ESP32-S3`, `PCA9548A` mux, `AW9523` expander, `ADS1115` 16-bit ADC, `AD8232` EOG/EEG board, `Grove EMG` board, `MPRLS` sip-and-puff sensor (`2.5 mm` stainless barb -> replaceable food-grade `3/32"` silicone straw on a flexible gooseneck), `MAX98357A` + `8 Ohm 1W` AAC speaker, `3.5 mm` ability switch jack (`CP1-3523N-ND`), `MAX17048` fuel gauge, `1200 mAh` protected LiPo (`1528-1838-ND`), and `1528-1862-ND` JST-PH slide switch.
+
+### 8.2 XIAO ESP32-S3 Pinout (Full-Duplex I2S + 20 MHz SPI + Isolated `PCA9548A` I2C)
+
+| XIAO Pin | GPIO | Connected Signal | Notes |
+|---|---|---|---|
+| `D0` | `GPIO1` | Full-Duplex I2S `BCLK` | Shared clock for `2x ICS-43434` mics AND `MAX98357A` AAC speaker amp |
+| `D1` | `GPIO2` | Full-Duplex I2S `LRCLK` | Shared word select for `2x ICS-43434` mics AND `MAX98357A` |
+| `D2` | `GPIO3` | I2S Mic Input (`DIN`) | Front-Left (`SEL -> GND`) + Front-Right (`SEL -> 3V3`) `ICS-43434` |
+| `D3` | `GPIO4` | `OLED_DC` | Data/Command pin for `1.27"` `SSD1351` RGB OLED |
+| `D4` / `D5` | `GPIO5` / `GPIO6` | I2C STEMMA QT (`SDA` / `SCL`) | Drives **`PCA9548A` (`0x70`)** master bus only (clean `~5 kOhm` pull-up load!) |
+| `D6` | `GPIO43` | I2S AAC Speech Output (`DOUT`) | Drives `MAX98357A DIN` (USB-C native CDC serial on `GPIO19/20` stays unaffected) |
+| `D7` | `GPIO44` | Spare | Free for external wheelchair UART or interrupt line |
+| `D8` | `GPIO7` | `SPI_SCK` | 20 MHz hardware SPI clock to RGB OLED |
+| `D9` | `GPIO8` | `OLED_CS` | Chip Select for RGB OLED |
+| `D10` | `GPIO9` | `SPI_MOSI` | 20 MHz hardware SPI data to RGB OLED |
+
+### 8.3 `PCA9548A` (`0x70`) 8-Channel Isolated I2C Map
+
+Isolating all 8 I2C boards behind `PCA9548A` prevents `10 kOhm` pull-up overload and lets two fixed-address `VCNL4040` (`0x60`) sensors detect independent left-eye and right-eye winks.
+
+| PCA9548A Channel | Connected Board | DigiKey Part # | I2C Addr | Function |
+|---|---|---|---|---|
+| **Ch 0** | `BNO085` 9-DOF IMU | `1528-4754-ND` | `0x4A` | Head aim, cursor dwell, micro-nods, motion-artifact rejection |
+| **Ch 1** | `ADS1115` 16-Bit 4-Ch ADC | `1528-1085-ND` | `0x48` | `A0`=`AD8232` EOG/alpha-EEG out; `A1`=`Grove EMG` out; `A2`=spare FSR; `A3`=mid-rail ref |
+| **Ch 2** | `MPRLS` 0-25 PSI Ported Sensor | `1528-2713-ND` | `0x18` | Soft/hard **sip-and-puff** breath switch via `2.5 mm` barbed straw |
+| **Ch 3** | Left `VCNL4040` Prox/Lux | `1528-4161-ND` | `0x60` | Contactless left-eye blink/wink + ambient lux auto-dimming |
+| **Ch 4** | Right `VCNL4040` Prox/Lux | `1528-4161-ND` | `0x60` | Contactless right-eye blink/wink + ambient lux auto-dimming |
+| **Ch 5** | `DRV2605L` Haptic Driver | `1528-1346-ND` | `0x5A` | Silent temple tactile confirmation (`1528-1177-ND` coin motor) |
+| **Ch 6** | `AW9523` 16-Ch GPIO Expander | `1528-4886-ND` | `0x58` | `P0`=`OLED_RST`, `P1`=`AT42QT1010`, `P2`=`3.5 mm` wheelchair switch jack (active-LOW), `P3`=`AD8232 LO+`, `P4`=`AD8232 LO-`, `P5`=`MAX98357A SD` mute, `P6-P15` spare |
+| **Ch 7** | `MAX17048` Fuel Gauge | `1528-5580-ND` | `0x36` | `1200 mAh` isolated LiPo State-of-Charge % telemetry over BLE |
+
+### 8.4 Analog & Power Isolation Notes
+
+- **Quiet `3V3` Biosignal Rail:** Power `AD8232` (`3.3V`, `1.65V` mid-rail) and `Grove EMG` (`3.3V`, `1.5V` standby, `0 to 3.3V` output) directly from XIAO `3V3`, feeding `ADS1115` configured at `+/-4.096V` PGA gain.
+- **Speaker Rail Separation:** Power `MAX98357A VIN` from the switched `VBAT` rail (`3.5V to 4.2V`, after the `1528-1862-ND` slide switch) rather than `3V3`, so spoken AAC audio peaks never inject ripple into the microvolt EOG/EMG front-ends.
+- **Universal Wheelchair Switch Jack (`CP1-3523N-ND`):** Wire jack **Tip** to `AW9523 P2` (internal pull-up enabled) and **Sleeve** to `GND`. Any standard `3.5 mm` mono assistive switch (Ablenet Jelly Bean, Spec Switch, Buddy Button, headrest/chin switch) works immediately with zero adapters.
+- **8-Channel EEG Expansion (HearAura Neuro BLE):** Do not sample scalp EEG with ESP32's internal ADC. To scale beyond 1-ch EOG/alpha-EEG + 1-ch EMG into full 8-channel around-ear Auditory Attention Decoding (AAD), keep this exact glasses rig and pair a battery-powered wireless **PiEEG IronBCI (`TI ADS1299` 8-ch 24-bit 250 Hz BLE, `$420`) + Open-cEEGrid flexible around-ear arrays (`~$100 to $200`)** over the OpenGlasses Neuro BLE biosignal service.
+
+

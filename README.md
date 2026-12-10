@@ -37,6 +37,7 @@ recipe merged here shows up there.
 | [Single-color XR glasses (Studio Balanced)](recipes/single-color-xr-studio/recipe.json) | Balanced DigiKey monochrome green XR build (1.12" 128x128 OLED, Sense camera, ICS-43434 pair, haptics, fuel gauge) | designed |
 | [Single-color XR glasses (Higher-End Pro 360)](recipes/single-color-xr-pro/recipe.json) | Flagship DigiKey monochrome green XR rig (1.12" 128x128 OLED, Sense camera, 4x ICS-43434 360-deg DOA, haptics, fuel gauge, tap) | designed |
 | [Multi-color RGB OLED XR glasses](recipes/multi-color-xr-rgb/recipe.json) | Full-color self-emissive 1.27" 128x96 RGB OLED (zero LCD backlight glow), BNO085, stereo ICS-43434, AW9523 GPIO expander, haptics, fuel gauge, tap | designed |
+| [Wheelchair Multimodal Assistive & Neuro XR Glasses](recipes/assistive-neuro-xr-wheelchair/recipe.json) | Penultimate non-invasive AAC & neuro-intent rig: RGB OLED + 7 modalities (head aim, dual optical blink/lux, sip-and-puff, EOG/alpha-EEG w/ lead-off detect, jaw/brow EMG, 3.5 mm wheelchair switch jack, stereo mics, local AAC voice speaker, silent haptics, 1200 mAh isolated LiPo) | designed |
 
 "Designed" means written down and not yet built by anyone. If you build
 one, tell us: that is the most useful thing you can add.

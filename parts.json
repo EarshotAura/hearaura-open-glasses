@@ -737,7 +737,7 @@
  },
  "gpio-aw9523": {
   "name": "Adafruit AW9523 16-Channel I2C GPIO Expander (STEMMA QT)",
-  "what": "Adds 16 clean GPIOs over I2C (0x58) for SPI RGB OLED reset, temple touch, and extra buttons while keeping UART0 free (DigiKey 1528-4886-ND).",
+  "what": "Adds 16 clean GPIOs over I2C (0x58) for SPI RGB OLED reset, temple touch, electrode lead-off detect, and wheelchair switch input (DigiKey 1528-4886-ND).",
   "price": 5,
   "buy": [
    {
@@ -748,6 +748,229 @@
     "price": 4.95,
     "stock": true,
     "checked": "2026-12-10"
+   }
+  ]
+ },
+ "mux-pca9548a": {
+  "name": "Adafruit PCA9548A 8-Channel I2C Multiplexer (STEMMA QT)",
+  "what": "Isolates I2C pull-ups across 8 sensor branches (0x70) and allows dual VCNL4040 left/right eye blink sensors with identical 0x60 addresses (DigiKey 1528-5626-ND).",
+  "price": 7,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1528-5626-ND",
+    "mpn": "5626",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1528-5626-ND",
+    "price": 6.95,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "adc-ads1115": {
+  "name": "Adafruit ADS1115 16-Bit 4-Channel PGA ADC (STEMMA QT)",
+  "what": "Digitizes analog biosignal outputs from AD8232 (EOG/alpha-EEG) and Grove EMG (jaw/brow muscle) cleanly over I2C 0x48 at 16-bit resolution (DigiKey 1528-1085-ND).",
+  "price": 15,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1528-1085-ND",
+    "mpn": "1085",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1528-1085-ND",
+    "price": 14.95,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "biopotential-ad8232": {
+  "name": "SparkFun AD8232 Single-Lead Biopotential Front-End (SEN-12650)",
+  "what": "3.3V analog biopotential front-end with LO+/LO- lead-off detection for EOG blink/eye-glance and forehead alpha-EEG prototyping; battery-only isolated operation (DigiKey 1568-12650-ND).",
+  "price": 24,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1568-12650-ND",
+    "mpn": "SEN-12650",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1568-12650-ND",
+    "price": 24.41,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "electrode-cable-3lead": {
+  "name": "SparkFun 3-Conductor Biomedical Electrode Cable (CAB-12970)",
+  "what": "3.5 mm jack to three snap-style electrode leads for the AD8232 biopotential front-end (DigiKey 1568-12970-ND).",
+  "price": 10,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1568-12970-ND",
+    "mpn": "CAB-12970",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1568-12970-ND",
+    "price": 9.6,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "electrode-pads-agcl": {
+  "name": "SparkFun Ag/AgCl Biomedical Sensor Pads (2x 10-Pack = 20 Pads, SEN-12969)",
+  "what": "Disposable pre-gelled Ag/AgCl surface electrodes for EOG/EMG/EEG bench calibration before moving to dry frame contacts (DigiKey 1568-12969-ND x2).",
+  "price": 20,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1568-12969-ND",
+    "mpn": "SEN-12969",
+    "qty": 2,
+    "url": "https://www.digikey.com/en/products/filter?keywords=SEN-12969",
+    "price": 19.9,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "emg-grove-detector": {
+  "name": "Seeed Studio Grove EMG Detector (101020058)",
+  "what": "3.3V surface muscle EMG front-end (INA331 + OPA333, includes cable and 6 pads) for silent jaw-clench, brow-furrow, or cheek-twitch selection triggers (DigiKey 1597-1070-ND).",
+  "price": 28,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1597-1070-ND",
+    "mpn": "101020058",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1597-1070-ND",
+    "price": 28.0,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "sip-puff-mprls": {
+  "name": "Adafruit MPRLS Ported Pressure Sensor 0-25 PSI (STEMMA QT)",
+  "what": "Stainless 2.5 mm barbed port pressure sensor (I2C 0x18) for soft/hard sip-and-puff wheelchair breath communication using a replaceable food-grade silicone straw (DigiKey 1528-2713-ND).",
+  "price": 30,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1528-2713-ND",
+    "mpn": "3965",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1528-2713-ND",
+    "price": 29.95,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "blink-lux-vcnl4040-pair": {
+  "name": "2x Adafruit VCNL4040 Proximity & Ambient Lux Sensor (STEMMA QT)",
+  "what": "Contactless, zero-gel left and right IR blink/wink/cheek-twitch sensors plus ambient lux auto-dimming (isolated on PCA9548A Ch 3 and Ch 4; DigiKey 1528-4161-ND x2).",
+  "price": 12,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1528-4161-ND",
+    "mpn": "4161",
+    "qty": 2,
+    "url": "https://www.digikey.com/en/products/filter?keywords=1528-4161-ND",
+    "price": 11.9,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "switch-jack-35mm": {
+  "name": "Same Sky SJ1-3523N 3.5 mm Right-Angle Assistive Switch Jack",
+  "what": "Standard 3.5 mm mono/TRS jack compatible with Ablenet Jelly Bean, Spec, Buddy Button, and headrest/chin wheelchair ability switches (DigiKey CP1-3523N-ND).",
+  "price": 1,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "CP1-3523N-ND",
+    "mpn": "SJ1-3523N",
+    "url": "https://www.digikey.com/en/products/filter?keywords=CP1-3523N-ND",
+    "price": 1.2,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "amp-max98357a": {
+  "name": "Adafruit MAX98357A I2S Class-D Audio Amplifier (MPN 3006)",
+  "what": "Compact I2S mono speaker amplifier (shares BCLK/LRCLK with ICS-43434 mics) for speaking selected AAC communication phrases aloud locally (DigiKey 1528-1696-ND).",
+  "price": 6,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1528-1696-ND",
+    "mpn": "3006",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1528-1696-ND",
+    "price": 5.95,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "speaker-mini-oval": {
+  "name": "Adafruit Mini Oval Speaker 8 Ohm 1W with Leads",
+  "what": "Lightweight collar/headrest AAC speech speaker driven by MAX98357A (DigiKey 1528-4227-ND; backordered 2026-12-10, any 4-8 Ohm 1-3W mini speaker works).",
+  "price": 2,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1528-4227-ND",
+    "mpn": "4227",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1528-4227-ND",
+    "price": 1.95,
+    "stock": false,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "lipo-1200-protected": {
+  "name": "Adafruit 3.7V 1200 mAh Protected LiPo Battery (PCM, JST-PH)",
+  "what": "All-day isolated battery pack with built-in protection circuit for headrest/collar pod mounting during multi-sensor assistive operation; never charge while electrodes touch skin (DigiKey 1528-1838-ND).",
+  "price": 10,
+  "buy": [
+   {
+    "shop": "DigiKey",
+    "part": "1528-1838-ND",
+    "mpn": "258",
+    "url": "https://www.digikey.com/en/products/filter?keywords=1528-1838-ND",
+    "price": 9.95,
+    "stock": true,
+    "checked": "2026-12-10"
+   }
+  ]
+ },
+ "straw-tubing-silicone": {
+  "name": "Food-Grade Silicone Tubing (2.5 mm / 3/32\" ID) for Sip-and-Puff",
+  "what": "Replaceable hygienic food-grade silicone tubing that pushes directly onto the MPRLS 2.5 mm stainless barbed port.",
+  "price": 8,
+  "buy": [
+   {
+    "shop": "Amazon",
+    "url": "https://www.amazon.com/s?k=3%2F32+inch+ID+food+grade+silicone+tubing",
+    "search": true
+   }
+  ]
+ },
+ "eeg-ironbci-ceegrid": {
+  "name": "HearAura Neuro 8-Ch EEG Upgrade (PiEEG IronBCI ADS1299 BLE + Open-cEEGrid)",
+  "what": "Optional battery-powered wireless 8-channel 24-bit 250 Hz TI ADS1299 EEG board ($420) + flexible around-ear Open-cEEGrid electrodes (~$150) for Auditory Attention Decoding (AAD) over OpenGlasses Neuro BLE.",
+  "price": 570,
+  "buy": [
+   {
+    "shop": "PiEEG",
+    "url": "https://www.pieeg.com/store/ironbci",
+    "price": 420
+   },
+   {
+    "shop": "OpenBCI",
+    "url": "https://shop.openbci.com/products/ceegrid",
+    "price": 150
    }
   ]
  }
