@@ -327,6 +327,20 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual((p.result["decision"], p.result["gesture"]), ("allow", "double_tap"))
         self.assertTrue(wait_for(lambda: "touch pager-two.txt" not in (self.st.gw.last_text() or "")))
 
+    def test_injected_touches_never_answer(self):
+        box = self.st.submit_async(pager_req())
+        self.assertTrue(wait_for(lambda: "pager-two" in (self.st.gw.last_text() or "")))
+        time.sleep(1.1)
+        for source in ("http", None, True, "1"):
+            self.st.gw.touch("double_tap", source=source)
+            self.st.gw.touch("swipe_down", source=source)
+        time.sleep(0.5)
+        self.assertFalse(box["p"].done, box["p"].result)
+        self.assertGreaterEqual(self.st.bridge.counts["refused_injected"], 8)
+        self.st.gw.touch("double_tap", source=1)
+        self.assertTrue(wait_for(lambda: box["p"].done))
+        self.assertEqual(box["p"].result["decision"], "allow")
+
     def test_swipe_down_denies(self):
         box = self.st.submit_async(pager_req("touch pager-three.txt"))
         self.assertTrue(wait_for(lambda: "pager-three" in (self.st.gw.last_text() or "")))

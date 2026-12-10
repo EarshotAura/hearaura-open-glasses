@@ -20,6 +20,7 @@ run on real G2 hardware yet.
 | Deny | **Swipe down**, or let the prompt time out |
 | HOLD during a robot move | **Swipe up**. A software request through robot-gate, 0 PL/SIL, not an emergency stop |
 | Single tap | Ignored on purpose: too easy to make by accident |
+| Injected touches | Refused. The gateway's `POST /api/touch` test endpoint marks its gestures `source: "http"`; only touches from the temples or the ring count, so no program here can approve a prompt by faking a tap |
 | Nod and shake | Not available. The gateway exposes no head motion |
 | Long press | Not available. It does not reach the gateway |
 

@@ -37,6 +37,10 @@ Input mapping (Events kind 2, docs/PROTOCOL.md):
 | swipe up | `HOLD 0 <seq> swipe` | software HOLD, only during a robot move |
 | single tap | nothing | |
 
+Only touches from the glasses or the ring count. The gateway's test
+endpoint (`POST /api/touch`, source "http") is refused, so no program on
+this machine can approve a prompt by faking a tap through the gateway.
+
 HOLD is a software request through robot-gate with no PL or SIL credit. It
 is not an emergency stop and does not replace one.
 
@@ -110,6 +114,12 @@ def loopback(url, what):
     if parts.scheme != "http" or parts.hostname not in LOOPBACK_NAMES:
         raise ValueError(f"{what} must be an http:// loopback URL")
     return parts.hostname, parts.port or 80
+
+
+def is_hardware_source(source):
+    """Real touches carry the G2's numeric source (1 right temple, 2 R1 ring,
+    3 left temple in Even's SDK); injected ones say "http"."""
+    return isinstance(source, int) and not isinstance(source, bool)
 
 
 def ascii_text(text):
@@ -420,6 +430,15 @@ class G2Bridge:
         with self.lock:
             self.counts[gesture] += 1
             live = self.live
+        if not is_hardware_source(source):
+            # The gateway's POST /api/touch injects test gestures with
+            # source "http". Those must never answer a prompt: any program
+            # holding the gateway key could approve its own requests.
+            with self.lock:
+                self.counts["refused_injected"] += 1
+            log.warning("touch %s refused: source %r is not the glasses or the ring",
+                        gesture, source)
+            return
         if mapped is None:
             log.info("touch %s (source %s): not an input here", gesture, source)
             return
