@@ -11,13 +11,13 @@ No build step, no package install, and no internet connection required (zero CDN
 Option A - open directly in any browser:
 
 ```
-file:///home/craigm26/projects/hearaura-open-glasses/hosts/hud-simulator/index.html
+file:///path/to/hearaura-open-glasses/hosts/hud-simulator/index.html
 ```
 
 Option B - serve locally from the repository root:
 
 ```bash
-cd /home/craigm26/projects/hearaura-open-glasses
+cd hearaura-open-glasses
 python3 -m http.server 8080
 # Open http://127.0.0.1:8080/hosts/hud-simulator/
 ```

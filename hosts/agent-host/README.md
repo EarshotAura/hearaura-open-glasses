@@ -193,11 +193,11 @@ saw any refused request. `tests/test_demo_gates.py` covers the relay.
 `plan/execute` returns in milliseconds.
 
 ```bash
-sh hosts/agent-host/demo.sh --with-real-hold   # Craig only
+sh hosts/agent-host/demo.sh --with-real-hold   # gate operator only
 ```
 
 sends the step 7 HOLD to the real gate instead. It asks you to type `HOLD`
-first. The gate then stays latched and refuses every move until Craig
+first. The gate then stays latched and refuses every move until the gate operator
 releases it at the commission tier; the script prints that and never
 releases a HOLD itself.
 
@@ -214,7 +214,7 @@ What the run does and does not show:
 - Hook output was checked as Claude Code would read it, not inside an
   interactive session. Whether the terminal dialog races a running hook is
   still unverified; every card says `TERMINAL ALSO LIVE`.
-- The visual check of the simulator is Craig's, in a desktop browser over
+- The visual check of the simulator is the operator's, in a desktop browser over
   `ssh -L`. Headless Chromium on the Pi hangs on network fetches.
 
 HOLD is a software request with no PL or SIL credit. It is not an emergency

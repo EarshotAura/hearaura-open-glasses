@@ -54,7 +54,7 @@ case-insensitive, also with quotes and backslashes removed) contains
 graft-robotics or robot-gate MCP tool except `get_cell_status`,
 `get_scene_marks`, `explain_deny_code` and `run_compliance_check`.
 `software_hold` is denied too: it latches a HOLD on the real gate, and only
-Craig can release one. If it cannot read its input it denies.
+the gate operator can release one. If it cannot read its input it denies.
 
 `:8785` blocks every agent call to robot-gate from these sessions, GETs
 included: agents reach the gate only through agent-host. A session with

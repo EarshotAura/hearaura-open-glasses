@@ -55,12 +55,12 @@ HARD_DENY_CASES = [
     ("mcp__plugin_graft-robotics_graft-robotics__propose_motion", {}),
     ("mcp__claude_ai_Graft_Robotics__verify_passport", {}),
     ("mcp__robot-gate__arm", {}),
-    # Latches a HOLD on the real gate that only Craig can release.
+    # Latches a HOLD on the real gate that only the gate operator can release.
     ("mcp__plugin_graft-robotics_graft-robotics__software_hold", {"reason": "x"}),
 ]
 
 
-def pager_event(command="ls -la", tool="Bash", cwd="/home/craig/proj", sid=SID, tool_input=None):
+def pager_event(command="ls -la", tool="Bash", cwd="/home/user/proj", sid=SID, tool_input=None):
     return {"session_id": sid, "transcript_path": "/tmp/t.jsonl", "cwd": cwd,
             "permission_mode": "default", "hook_event_name": "PermissionRequest",
             "tool_name": tool,

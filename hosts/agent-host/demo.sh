@@ -10,7 +10,7 @@
 # drawn frame with hosts/sim/protocol.js and runs check_sim.mjs. No browser.
 #
 # --with-real-hold sends the step 7 HOLD to the real gate instead. It asks
-# you to type HOLD first. The gate then stays latched until Craig releases
+# you to type HOLD first. The gate then stays latched until the gate operator releases
 # it (commission tier); this script never releases a HOLD.
 #
 # Output goes to the terminal and to --out (default ./e2e-run.txt).

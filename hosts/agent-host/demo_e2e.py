@@ -4,7 +4,7 @@
 Run it through demo.sh, which also checks the drawn frames with node:
 
     sh hosts/agent-host/demo.sh                      # automated run, HOLD on a stub gate
-    sh hosts/agent-host/demo.sh --with-real-hold     # Craig only: HOLD on the real gate
+    sh hosts/agent-host/demo.sh --with-real-hold     # Operator only: HOLD on the real gate
 
 What it starts, all on 127.0.0.1:
 - hosts/sim/bridge.py --sim on a free port (the per-run token is read from
@@ -31,7 +31,7 @@ Steps (0 runs first; if it fails nothing else starts):
     last_move.executed_on_hardware is false
  7. HOLD: double shake during a move in flight. Against the STUB gate by
     default. With --with-real-hold the relay forwards the HOLD to the real
-    gate, which latches until Craig releases it himself.
+    gate, which latches until the gate operator releases it.
 
 HOLD is a software request with no PL or SIL credit. It is not an emergency
 stop and never replaces the hardwired one.
@@ -66,7 +66,7 @@ REAL_GATE = "http://127.0.0.1:8785"
 HOST_PORT = agent_host.BIND_PORT
 SESSION = "demo-w7-glasses-0000-5e55a1"
 POSE_HZ = 25
-RELEASE_NOTE = "Craig: release via commission tier"
+RELEASE_NOTE = "Operator: release via commission tier"
 
 DEMO_PLAN = {"goal": "glasses_demo_home_to_ready", "steps": [
     {"name": "home", "tool": "arm.reach", "target_xyz_m": [0.08, 0.0, 0.16]},
@@ -624,14 +624,14 @@ def step_hold(rep, wearer, host, frames, relay, upstream_name, stub):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--with-real-hold", action="store_true",
-                    help="Craig only: send the step 7 HOLD to the real gate (latches until he releases it)")
+                    help="Operator only: send the step 7 HOLD to the real gate (latches until the operator releases it)")
     ap.add_argument("--frames-out", help="write every drawn frame as JSON here")
     args = ap.parse_args(argv)
     rep = Report()
 
     if args.with_real_hold:
         print("--with-real-hold latches a software HOLD on the REAL gate at 127.0.0.1:8785.\n"
-              "Only Craig can release it (commission tier). Type HOLD to go on: ", end="", flush=True)
+              "Only the gate operator can release it (commission tier). Type HOLD to go on: ", end="", flush=True)
         if not sys.stdin.isatty() or sys.stdin.readline().strip() != "HOLD":
             print("\nnot confirmed; stopping before anything starts")
             return 2
@@ -690,7 +690,7 @@ def main(argv=None):
             rep.say(f"  real gate after HOLD: {summary(health, status)}")
             rep.check(health.get("estop_latched") is True, "real gate reports the HOLD latched")
             rep.say("")
-            rep.say("  !!! " + RELEASE_NOTE + ". The real gate stays latched until Craig releases it;")
+            rep.say("  !!! " + RELEASE_NOTE + ". The real gate stays latched until the gate operator releases it;")
             rep.say("  !!! this script never releases a HOLD. Every move is refused until then.")
         else:
             rep.say(f"  stub gate only: nothing latched on the real gate. On a real gate: {RELEASE_NOTE}.")

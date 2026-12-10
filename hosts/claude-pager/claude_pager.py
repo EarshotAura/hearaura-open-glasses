@@ -65,7 +65,7 @@ _BOB_LIVE = re.compile(
     r"""(?<![a-z0-9_])live["']?\s*[:=]\s*["']?(true|1|yes|on)(?![a-z0-9_])|--live(?![a-z0-9_-])""")
 _GATE_MCP = re.compile(r"^mcp__.*(graft[-_]?robotics|robot[-_]?gate)")
 # software_hold is not here: it latches a HOLD on the real gate through the
-# bridge, and only Craig can release that. Agents send HOLD only through
+# bridge, and only the gate operator can release that. Agents send HOLD only through
 # agent-host (a wearer's double shake during a SIM move).
 READ_ONLY_GATE_TOOLS = frozenset({
     "get_cell_status", "get_scene_marks", "explain_deny_code", "run_compliance_check",
