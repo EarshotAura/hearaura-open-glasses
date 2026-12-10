@@ -1,8 +1,9 @@
 {
  "id": "workplace-field-ag-lora-gnss",
- "name": "Off-Grid Field, Agriculture & Rover/Drone Commander Helmet",
- "summary": "Sun-brim outdoor field helmet visor for autonomous tractors, orchard rovers, and inspection drones: PA1010D GNSS GPS geofence HUD, 915 MHz LoRa multi-km command relay, 4 m laser waypoint tagger, BME688 spray-drift weather/baro, 120k lux outdoor auto-contrast, glove switch jack, and haptics.",
- "status": "designed",
+ "kind": "concept",
+ "name": "Field helmet with GPS and LoRa (R&D concept)",
+ "summary": "A research sketch: a small display on a sun-brim helmet with GPS, a LoRa radio and a distance sensor, for marking waypoints for field robots. Not tested.",
+ "status": "idea",
  "by": "HearAura",
  "soldering": "some",
  "gives": [
@@ -42,16 +43,7 @@
   "green-filter-gel",
   "thermal-mlx90640"
  ],
- "lessons": [
-  "parts",
-  "wake",
-  "screen",
-  "cord",
-  "float",
-  "look",
-  "ears",
-  "wear"
- ],
- "notes": "Off-grid agricultural, forestry, and utility field-robotics helmet ($228.24 live DigiKey list https://www.digikey.com/en/mylists/list/21PE1MMMR0; +$21.55 with SAM-M10Q quad-constellation GNSS upgrade). Point your helmet to geo-tag waypoints (BNO085 + PA1010D + VL53L1X) and beam confirmations or 0 PL/SIL software_hold commands over 915 MHz LoRa with zero cellular coverage; never replaces hardwired ISO 13850 / ISOBUS hardware stop systems or FAA Part 107 visual-line-of-sight pilot controls. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+ "lessons": [],
+ "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. It never replaces a tractor's or rover's own stop controls, and a drone pilot must keep visual line of sight under their own rules. Notes are in docs/rd-concepts/WORKPLACE-HELMETS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
  "builds": []
 }

@@ -1,5 +1,6 @@
 {
  "id": "strip-table-glasses",
+ "kind": "build",
  "name": "Display glasses with the strip on the table",
  "summary": "The quickest way to captions beside each speaker: bought display glasses, and the bought strip standing on the table in front of you. No soldering, nothing to build onto the glasses.",
  "status": "designed",

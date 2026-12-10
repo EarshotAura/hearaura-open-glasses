@@ -1,8 +1,9 @@
 {
  "id": "single-color-xr-studio",
- "name": "Single-color XR glasses (Studio Balanced)",
- "summary": "High-contrast 1.12\" 128x128 monochrome green XR glasses with XIAO ESP32-S3 Sense camera, BNO085 head tracking, high-SNR stereo ICS-43434 mics, silent temple haptics, capacitive tap, and BLE battery gauge.",
- "status": "designed",
+ "kind": "concept",
+ "name": "Single-color glasses, 1.12 inch screen (R&D concept)",
+ "summary": "A parts list for a one-eye display with a 128x128 green-filtered screen, the camera board, a motion sensor, two microphones, a vibration motor, a touch pad and a battery gauge. Not tested.",
+ "status": "idea",
  "by": "HearAura",
  "soldering": "some",
  "gives": [
@@ -38,17 +39,7 @@
   "optics-lab-edmund",
   "optics-waveguide-jbd"
  ],
- "lessons": [
-  "parts",
-  "wake",
-  "screen",
-  "cord",
-  "float",
-  "look",
-  "ears",
-  "eye",
-  "wear"
- ],
- "notes": "Balanced daily/studio single-color XR build ($120.75 DigiKey electronics + ~$35 optics). Swap oled-112-sh1107 (128x128) for oled-096-stemma (128x64) if you want zero firmware changes. Full wiring and DigiKey Fast Add CSV in docs/PINOUTS.md and docs/SINGLE-COLOR-XR-BUILD-GUIDES.md.",
+ "lessons": [],
+ "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. The 128x128 screen, the vibration motor, the touch pad and the battery gauge all need firmware that does not exist yet. Parts and wiring notes are in docs/rd-concepts/DISPLAY-VARIANTS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
  "builds": []
 }

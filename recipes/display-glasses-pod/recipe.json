@@ -1,5 +1,6 @@
 {
  "id": "display-glasses-pod",
+ "kind": "build",
  "name": "Display glasses with a sensor pod",
  "summary": "Bought display glasses show captions beside whoever is speaking. A small pod you build tells the iPhone where voices are.",
  "status": "designed",

@@ -1,5 +1,6 @@
 {
  "id": "respeaker-flex",
+ "kind": "build",
  "name": "Display glasses with a ready-made microphone strip",
  "summary": "As the sensor pod, with a bought four-microphone strip that finds voice direction itself. Less wiring.",
  "status": "designed",

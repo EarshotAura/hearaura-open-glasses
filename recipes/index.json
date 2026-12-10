@@ -489,7 +489,7 @@
   },
   "haptic-drv2605l": {
    "name": "Adafruit DRV2605L Haptic Motor Controller (STEMMA QT)",
-   "what": "I2C haptic driver (0x5A) for discreet silent pulse feedback on Keep Moment and temple taps (DigiKey 1528-1346-ND).",
+   "what": "I2C haptic driver (0x5A) for short vibration pulses on a small motor (DigiKey 1528-1346-ND).",
    "price": 8,
    "buy": [
     {
@@ -666,7 +666,7 @@
   },
   "optics-lab-edmund": {
    "name": "Lab-Grade Optics Upgrade (Edmund Optics AR 50/50 Plate + #65-553 Achromatic Doublet)",
-   "what": "Optional broadcast/lab-grade glass beam splitter and MgF2-coated achromatic collimator for zero distortion or ghosting.",
+   "what": "Optional lab-grade glass beam splitter and MgF2-coated achromatic lens, meant to reduce distortion and double images. Only used by R&D concepts.",
    "price": 250,
    "buy": [
     {
@@ -738,7 +738,7 @@
   },
   "gpio-aw9523": {
    "name": "Adafruit AW9523 16-Channel I2C GPIO Expander (STEMMA QT)",
-   "what": "Adds 16 clean GPIOs over I2C (0x58) for SPI RGB OLED reset, temple touch, electrode lead-off detect, and wheelchair switch input (DigiKey 1528-4886-ND).",
+   "what": "Adds 16 GPIOs over I2C (0x58), planned for the color screen reset and a touch pad in the R&D concepts (DigiKey 1528-4886-ND).",
    "price": 5,
    "buy": [
     {
@@ -754,7 +754,7 @@
   },
   "mux-pca9548a": {
    "name": "Adafruit PCA9548A 8-Channel I2C Multiplexer (STEMMA QT)",
-   "what": "Isolates I2C pull-ups across 8 sensor branches (0x70) and allows dual VCNL4040 left/right eye blink sensors with identical 0x60 addresses (DigiKey 1528-5626-ND).",
+   "what": "Splits one I2C bus into 8 branches (0x70) so sensors with the same address can share a board. Only used by R&D concepts (DigiKey 1528-5626-ND).",
    "price": 7,
    "buy": [
     {
@@ -768,123 +768,9 @@
     }
    ]
   },
-  "adc-ads1115": {
-   "name": "Adafruit ADS1115 16-Bit 4-Channel PGA ADC (STEMMA QT)",
-   "what": "Digitizes analog biosignal outputs from AD8232 (EOG/alpha-EEG) and Grove EMG (jaw/brow muscle) cleanly over I2C 0x48 at 16-bit resolution (DigiKey 1528-1085-ND).",
-   "price": 15,
-   "buy": [
-    {
-     "shop": "DigiKey",
-     "part": "1528-1085-ND",
-     "mpn": "1085",
-     "url": "https://www.digikey.com/en/products/filter?keywords=1528-1085-ND",
-     "price": 14.95,
-     "stock": true,
-     "checked": "2026-12-10"
-    }
-   ]
-  },
-  "biopotential-ad8232": {
-   "name": "SparkFun AD8232 Single-Lead Biopotential Front-End (SEN-12650)",
-   "what": "3.3V analog biopotential front-end with LO+/LO- lead-off detection for EOG blink/eye-glance and forehead alpha-EEG prototyping; battery-only isolated operation (DigiKey 1568-12650-ND).",
-   "price": 24,
-   "buy": [
-    {
-     "shop": "DigiKey",
-     "part": "1568-12650-ND",
-     "mpn": "SEN-12650",
-     "url": "https://www.digikey.com/en/products/filter?keywords=1568-12650-ND",
-     "price": 24.41,
-     "stock": true,
-     "checked": "2026-12-10"
-    }
-   ]
-  },
-  "electrode-cable-3lead": {
-   "name": "SparkFun 3-Conductor Biomedical Electrode Cable (CAB-12970)",
-   "what": "3.5 mm jack to three snap-style electrode leads for the AD8232 biopotential front-end (DigiKey 1568-12970-ND).",
-   "price": 10,
-   "buy": [
-    {
-     "shop": "DigiKey",
-     "part": "1568-12970-ND",
-     "mpn": "CAB-12970",
-     "url": "https://www.digikey.com/en/products/filter?keywords=1568-12970-ND",
-     "price": 9.6,
-     "stock": true,
-     "checked": "2026-12-10"
-    }
-   ]
-  },
-  "electrode-pads-agcl": {
-   "name": "SparkFun Ag/AgCl Biomedical Sensor Pads (2x 10-Pack = 20 Pads, SEN-12969)",
-   "what": "Disposable pre-gelled Ag/AgCl surface electrodes for EOG/EMG/EEG bench calibration before moving to dry frame contacts (DigiKey 1568-12969-ND x2).",
-   "price": 20,
-   "buy": [
-    {
-     "shop": "DigiKey",
-     "part": "1568-12969-ND",
-     "mpn": "SEN-12969",
-     "qty": 2,
-     "url": "https://www.digikey.com/en/products/filter?keywords=SEN-12969",
-     "price": 19.9,
-     "stock": true,
-     "checked": "2026-12-10"
-    }
-   ]
-  },
-  "emg-grove-detector": {
-   "name": "Seeed Studio Grove EMG Detector (101020058)",
-   "what": "3.3V surface muscle EMG front-end (INA331 + OPA333, includes cable and 6 pads) for silent jaw-clench, brow-furrow, or cheek-twitch selection triggers (DigiKey 1597-1070-ND).",
-   "price": 28,
-   "buy": [
-    {
-     "shop": "DigiKey",
-     "part": "1597-1070-ND",
-     "mpn": "101020058",
-     "url": "https://www.digikey.com/en/products/filter?keywords=1597-1070-ND",
-     "price": 28.0,
-     "stock": true,
-     "checked": "2026-12-10"
-    }
-   ]
-  },
-  "sip-puff-mprls": {
-   "name": "Adafruit MPRLS Ported Pressure Sensor 0-25 PSI (STEMMA QT)",
-   "what": "Stainless 2.5 mm barbed port pressure sensor (I2C 0x18) for soft/hard sip-and-puff wheelchair breath communication using a replaceable food-grade silicone straw (DigiKey 1528-2713-ND).",
-   "price": 30,
-   "buy": [
-    {
-     "shop": "DigiKey",
-     "part": "1528-2713-ND",
-     "mpn": "3965",
-     "url": "https://www.digikey.com/en/products/filter?keywords=1528-2713-ND",
-     "price": 29.95,
-     "stock": true,
-     "checked": "2026-12-10"
-    }
-   ]
-  },
-  "blink-lux-vcnl4040-pair": {
-   "name": "2x Adafruit VCNL4040 Proximity & Ambient Lux Sensor (STEMMA QT)",
-   "what": "Contactless, zero-gel left and right IR blink/wink/cheek-twitch sensors plus ambient lux auto-dimming (isolated on PCA9548A Ch 3 and Ch 4; DigiKey 1528-4161-ND x2).",
-   "price": 12,
-   "buy": [
-    {
-     "shop": "DigiKey",
-     "part": "1528-4161-ND",
-     "mpn": "4161",
-     "qty": 2,
-     "url": "https://www.digikey.com/en/products/filter?keywords=1528-4161-ND",
-     "price": 11.9,
-     "stock": true,
-     "checked": "2026-12-10"
-    }
-   ]
-  },
   "switch-jack-35mm": {
-   "name": "Same Sky SJ1-3523N 3.5 mm Right-Angle Assistive Switch Jack",
-   "what": "Standard 3.5 mm mono/TRS jack compatible with Ablenet Jelly Bean, Spec, Buddy Button, and headrest/chin wheelchair ability switches (DigiKey CP1-3523N-ND).",
+   "name": "Same Sky SJ1-3523N 3.5 mm Right-Angle Switch Jack",
+   "what": "Standard 3.5 mm mono jack for plugging in an external push switch, such as a belt or foot switch (DigiKey CP1-3523N-ND).",
    "price": 1,
    "buy": [
     {
@@ -932,7 +818,7 @@
   },
   "lipo-1200-protected": {
    "name": "Adafruit 3.7V 1200 mAh Protected LiPo Battery (PCM, JST-PH)",
-   "what": "All-day isolated battery pack with built-in protection circuit for headrest/collar pod mounting during multi-sensor assistive operation; never charge while electrodes touch skin (DigiKey 1528-1838-ND).",
+   "what": "Larger LiPo battery with a built-in protection circuit, for the helmet R&D concepts. Never puncture, bend or squash it (DigiKey 1528-1838-ND).",
    "price": 10,
    "buy": [
     {
@@ -946,269 +832,9 @@
     }
    ]
   },
-  "straw-tubing-silicone": {
-   "name": "Food-Grade Silicone Tubing (2.5 mm / 3/32\" ID) for Sip-and-Puff",
-   "what": "Replaceable hygienic food-grade silicone tubing that pushes directly onto the MPRLS 2.5 mm stainless barbed port.",
-   "price": 8,
-   "buy": [
-    {
-     "shop": "Amazon",
-     "url": "https://www.amazon.com/s?k=3%2F32+inch+ID+food+grade+silicone+tubing",
-     "search": true
-    }
-   ]
-  },
-  "eeg-ironbci-ceegrid": {
-   "name": "HearAura Neuro 8-Ch EEG Upgrade (PiEEG IronBCI ADS1299 BLE + Open-cEEGrid)",
-   "what": "Optional battery-powered wireless 8-channel 24-bit 250 Hz TI ADS1299 EEG board ($420) + flexible around-ear Open-cEEGrid electrodes (~$150) for Auditory Attention Decoding (AAD) over OpenGlasses Neuro BLE.",
-   "price": 570,
-   "buy": [
-    {
-     "shop": "PiEEG",
-     "url": "https://www.pieeg.com/store/ironbci",
-     "price": 420
-    },
-    {
-     "shop": "OpenBCI",
-     "url": "https://shop.openbci.com/products/ceegrid",
-     "price": 150
-    }
-   ]
-  },
-  "afe-ads1299-dual": {
-   "name": "2x Texas Instruments ADS1299IPAG 8-Ch 24-Bit Biopotential AFE (16-Ch Combined)",
-   "what": "Dual synchronized 8-channel 24-bit simultaneous-sampling EEG/EOG/EMG analog front-ends with PGA and lead-off detection in 64-TQFP (DigiKey 296-35009-ND x2; check Cut Tape 296-34818-1-ND when Tray is backordered).",
-   "price": 201,
-   "buy": [
-    {
-     "shop": "DigiKey",
-     "part": "296-35009-ND",
-     "mpn": "ADS1299IPAG",
-     "qty": 2,
-     "url": "https://www.digikey.com/en/products/detail/texas-instruments/ADS1299IPAG/3675170",
-     "price": 200.7,
-     "stock": false,
-     "checked": "2026-12-10"
-    }
-   ]
-  },
-  "ppg-maxm86161-pair": {
-   "name": "2x Analog Devices MAXM86161AEFD+T Optical PPG Sensor",
-   "what": "Bilateral integrated optical pulse sensors for around-ear heart-rate and pulse experimentation (OLGA SMD package for custom PCB; DigiKey 175-MAXM86161AEFD+TCT-ND x2).",
-   "price": 26,
-   "buy": [
-    {
-     "shop": "DigiKey",
-     "part": "175-MAXM86161AEFD+TCT-ND",
-     "mpn": "MAXM86161AEFD+T",
-     "qty": 2,
-     "url": "https://www.digikey.com/en/products/detail/analog-devices-inc-maxim-integrated/MAXM86161AEFD-T/28812559",
-     "price": 25.98,
-     "stock": true,
-     "checked": "2026-12-10"
-    }
-   ]
-  },
-  "imu-bno086-ic": {
-   "name": "CEVA BNO086 9-Axis Motion Tracking IMU IC",
-   "what": "Bare SMD 9-axis IMU with embedded sensor fusion for custom Neuro Pro PCB (DigiKey 1888-BNO086CT-ND; bench breakout alternative 1568-22857-ND).",
-   "price": 16,
-   "buy": [
-    {
-     "shop": "DigiKey",
-     "part": "1888-BNO086CT-ND",
-     "mpn": "BNO086",
-     "url": "https://www.digikey.com/en/products/detail/ceva-technologies-inc/BNO086/14114190",
-     "price": 15.79,
-     "stock": true,
-     "checked": "2026-12-10"
-    }
-   ]
-  },
-  "eda-ad5940": {
-   "name": "Analog Devices AD5940BCBZ-RL7 Bioimpedance & EDA AFE",
-   "what": "Precision 16-bit skin impedance and electrodermal activity (EDA) front-end in 56-WLCSP for custom PCBA (must be isolated/time-multiplexed from EEG; DigiKey 505-AD5940BCBZ-RL7CT-ND).",
-   "price": 15,
-   "buy": [
-    {
-     "shop": "DigiKey",
-     "part": "505-AD5940BCBZ-RL7CT-ND",
-     "mpn": "AD5940BCBZ-RL7",
-     "url": "https://www.digikey.com/en/products/detail/analog-devices-inc/AD5940BCBZ-RL7/9996946",
-     "price": 15.21,
-     "stock": false,
-     "checked": "2026-12-10"
-    }
-   ]
-  },
-  "fnirs-adpd4100": {
-   "name": "Analog Devices ADPD4100BCBZR7 Multimodal Optical AFE (fNIRS)",
-   "what": "SPI multimodal optical front-end in WLCSP for experimental dual-wavelength fNIRS with external emitters and photodiodes (DigiKey 505-ADPD4100BCBZR7CT-ND).",
-   "price": 20,
-   "buy": [
-    {
-     "shop": "DigiKey",
-     "part": "505-ADPD4100BCBZR7CT-ND",
-     "mpn": "ADPD4100BCBZR7",
-     "url": "https://www.digikey.com/en/products/detail/analog-devices-inc/ADPD4100BCBZR7/13146544",
-     "price": 20.08,
-     "stock": true,
-     "checked": "2026-12-10"
-    }
-   ]
-  },
-  "fnirs-optics-kit": {
-   "name": "Experimental fNIRS Dual-Wavelength Emitters & Photodiodes (2x 765 nm, 2x 850 nm, 4x SFH 2704)",
-   "what": "Candidate optical emitters (Marktech MTE2077N1-R 765 nm, MTE8600C2 850 nm) and OSRAM SFH 2704 photodiodes for experimental fNIRS bench validation; requires IEC 62471 optical safety review.",
-   "price": 24,
-   "buy": [
-    {
-     "shop": "DigiKey",
-     "part": "1125-1226-ND",
-     "mpn": "MTE2077N1-R",
-     "qty": 2,
-     "url": "https://www.digikey.com/en/products/filter?keywords=1125-1226-ND",
-     "price": 6.96,
-     "stock": true,
-     "checked": "2026-12-10"
-    },
-    {
-     "shop": "DigiKey",
-     "part": "1125-MTE8600C2-ND",
-     "mpn": "MTE8600C2",
-     "qty": 2,
-     "url": "https://www.digikey.com/en/products/filter?keywords=1125-MTE8600C2-ND",
-     "price": 13.22,
-     "stock": true,
-     "checked": "2026-12-10"
-    },
-    {
-     "shop": "DigiKey",
-     "part": "475-SFH2704CT-ND",
-     "mpn": "SFH 2704",
-     "qty": 4,
-     "url": "https://www.digikey.com/en/products/filter?keywords=475-SFH2704CT-ND",
-     "price": 3.92,
-     "stock": true,
-     "checked": "2026-12-10"
-    }
-   ]
-  },
-  "eyetrack-ov9281-pair": {
-   "name": "2x Camemake OV9281 Monochrome Global-Shutter IR USB-UVC Camera (Binocular Eye-Tracking Dev)",
-   "what": "1280x800 monochrome global-shutter IR USB cameras for Raspberry Pi binocular eye-tracking R&D (38 mm dev board; DigiKey Marketplace 6223-CM_USB2_08-ND enforces MOQ 10 = $525.80 NCNR, so source Qty 2 individually at ~$52.58/ea).",
-   "price": 105,
-   "buy": [
-    {
-     "shop": "DigiKey",
-     "part": "6223-CM_USB2_08-ND",
-     "mpn": "CM_USB2_08",
-     "qty": 2,
-     "url": "https://www.digikey.com/en/products/detail/camemake/CM-USB2-08/26824572",
-     "price": 105.16,
-     "stock": true,
-     "checked": "2026-12-10"
-    }
-   ]
-  },
-  "xiao-nrf52840": {
-   "name": "Seeed Studio XIAO nRF52840 (Dedicated Low-Power BLE Neural MCU)",
-   "what": "Dedicated ultra-low-power BLE microcontroller for standalone OpenGlasses Neuro biosignal acquisition, decoupled from the OpenGlasses ESP32-S3 display/audio core (DigiKey 1597-102010448-ND).",
-   "price": 10,
-   "buy": [
-    {
-     "shop": "DigiKey",
-     "part": "1597-102010448-ND",
-     "mpn": "102010448",
-     "url": "https://www.digikey.com/en/products/detail/seeed-technology-co-ltd/102010448/16652893",
-     "price": 10.38,
-     "stock": true,
-     "checked": "2026-12-10"
-    }
-   ]
-  },
-  "ldo-tps7a20-kit": {
-   "name": "TI TPS7A20 Ultra-Low-Noise LDO Kit (2x 5.0V + 2x 3.3V, SOT-23-5)",
-   "what": "Low-noise analog/digital linear regulators (296-TPS7A2050PDBVRCT-ND x2 + 296-TPS7A2033PDBVRCT-ND x2). NOTE: 5.0V LDO requires an upstream boost/split-rail stage above 5.2V (cannot be fed directly by a 1S LiPo).",
-   "price": 1,
-   "buy": [
-    {
-     "shop": "DigiKey",
-     "part": "296-TPS7A2050PDBVRCT-ND",
-     "mpn": "TPS7A2050PDBVR",
-     "qty": 2,
-     "url": "https://www.digikey.com/en/products/filter?keywords=296-TPS7A2050PDBVRCT-ND",
-     "price": 0.7,
-     "stock": false,
-     "checked": "2026-12-10"
-    },
-    {
-     "shop": "DigiKey",
-     "part": "296-TPS7A2033PDBVRCT-ND",
-     "mpn": "TPS7A2033PDBVR",
-     "qty": 2,
-     "url": "https://www.digikey.com/en/products/filter?keywords=296-TPS7A2033PDBVRCT-ND",
-     "price": 0.7,
-     "stock": false,
-     "checked": "2026-12-10"
-    }
-   ]
-  },
-  "eval-neuro-pro-kit": {
-   "name": "HearAura Neuro Pro Bench Evaluation Kit Suite (5 Official Dev Boards)",
-   "what": "Optional bench-only evaluation kits for custom PCB bring-up against phantoms/signal generators (NOT human-safe wearables): ADS1299EEGFE-PDK ($264.01), MAXM86161EVSYS# ($264.66), EVAL-ADPD4100-ARDZ ($70.54), EVAL-AD5940BIOZ ($499.46), SparkFun BNO086 Qwiic ($38.35).",
-   "price": 1137,
-   "buy": [
-    {
-     "shop": "DigiKey",
-     "part": "296-34948-ND",
-     "mpn": "ADS1299EEGFE-PDK",
-     "url": "https://www.digikey.com/en/products/filter?keywords=296-34948-ND",
-     "price": 264.01,
-     "stock": true,
-     "checked": "2026-12-10"
-    },
-    {
-     "shop": "DigiKey",
-     "part": "MAXM86161EVSYS#-ND",
-     "mpn": "MAXM86161EVSYS#",
-     "url": "https://www.digikey.com/en/products/filter?keywords=MAXM86161EVSYS%23",
-     "price": 264.66,
-     "stock": true,
-     "checked": "2026-12-10"
-    },
-    {
-     "shop": "DigiKey",
-     "part": "505-EVAL-ADPD4100-ARDZ-ND",
-     "mpn": "EVAL-ADPD4100-ARDZ",
-     "url": "https://www.digikey.com/en/products/filter?keywords=505-EVAL-ADPD4100-ARDZ-ND",
-     "price": 70.54,
-     "stock": false,
-     "checked": "2026-12-10"
-    },
-    {
-     "shop": "DigiKey",
-     "part": "505-EVAL-AD5940BIOZ-ND",
-     "mpn": "EVAL-AD5940BIOZ",
-     "url": "https://www.digikey.com/en/products/filter?keywords=505-EVAL-AD5940BIOZ-ND",
-     "price": 499.46,
-     "stock": true,
-     "checked": "2026-12-10"
-    },
-    {
-     "shop": "DigiKey",
-     "part": "1568-22857-ND",
-     "mpn": "22857",
-     "url": "https://www.digikey.com/en/products/filter?keywords=1568-22857-ND",
-     "price": 38.35,
-     "stock": true,
-     "checked": "2026-12-10"
-    }
-   ]
-  },
   "thermal-mlx90640": {
    "name": "Adafruit MLX90640 32x24 Far-IR Thermal Camera Breakout (55-deg FOV, STEMMA QT)",
-   "what": "768-pixel non-contact thermal imaging array (-40 C to +300 C, I2C 0x33) that overlays live false-color heatmaps onto the RGB OLED for rescue demos and machinery inspection (DigiKey 1528-4407-ND).",
+   "what": "768-pixel thermal sensor (-40 C to +300 C, I2C 0x33) that could draw a coarse heat picture on the color screen in a classroom demo. Not a thermal imaging camera for fire or rescue use (DigiKey 1528-4407-ND).",
    "price": 75,
    "buy": [
     {
@@ -1272,7 +898,7 @@
   },
   "accel-adxl375-200g": {
    "name": "Adafruit ADXL375 +/-200g High-G Shock & Impact Accelerometer (STEMMA QT)",
-   "what": "High-g helmet impact and fall/man-down sensor (I2C 0x53) that flags shock events and broadcasts local 0 PL/SIL software_hold pauses to nearby robots (DigiKey 1528-5374-ND).",
+   "what": "High-g accelerometer (I2C 0x53) that logs hard knocks for research. Not a fall detector and not a warning device (DigiKey 1528-5374-ND).",
    "price": 32,
    "buy": [
     {
@@ -1288,7 +914,7 @@
   },
   "gas-scd41-co2": {
    "name": "Adafruit SCD41 Photoacoustic True CO2 + Temp/RH Sensor (STEMMA QT)",
-   "what": "Compact photoacoustic CO2 sensor (400 to 5000 ppm, I2C 0x62) for confined-space and rescue-demo HUD telemetry; R&D indicator only, never a certified life-safety gas detector (DigiKey 1528-5190-ND).",
+   "what": "Small CO2 sensor (400 to 5000 ppm, I2C 0x62) for raw research readings. Not a gas detector; never rely on it (DigiKey 1528-5190-ND).",
    "price": 50,
    "buy": [
     {
@@ -1320,7 +946,7 @@
   },
   "gas-sgp41-nox-voc": {
    "name": "Adafruit SGP41 VOC & NOx Air-Quality Index Sensor (STEMMA QT)",
-   "what": "Dual-channel VOC and nitrogen-oxide (diesel exhaust) air-quality sensor (I2C 0x59) for construction sites and heavy-machinery bays; non-certified R&D indicator only (DigiKey 1528-6455-ND).",
+   "what": "VOC and nitrogen-oxide air sensor (I2C 0x59) for raw research readings. Not a gas detector; never rely on it (DigiKey 1528-6455-ND).",
    "price": 20,
    "buy": [
     {
@@ -1352,7 +978,7 @@
   },
   "lora-rfm95w-915": {
    "name": "Adafruit RFM95W 915 MHz LoRa Radio Transceiver Breakout (SPI, MPN 3072)",
-   "what": "Long-range license-free 915 MHz LoRa transceiver for multi-kilometer job-site, rescue-demo, and agricultural rover/drone telemetry without Wi-Fi or cell service (DigiKey 1528-1667-ND).",
+   "what": "915 MHz LoRa radio for sending short messages over long distances without Wi-Fi or cell service, in the helmet R&D concepts (DigiKey 1528-1667-ND).",
    "price": 20,
    "buy": [
     {
@@ -1400,7 +1026,7 @@
   },
   "uwb-dwm3000evb": {
    "name": "Qorvo DWM3000EVB Ultra-Wideband (UWB) Ranging Transceiver Shield (SPI)",
-   "what": "6.5/8 GHz UWB ranging module for sub-10 cm peer-to-peer distance tracking against warehouse AMRs, forklifts, and cobot cells; 0 PL/SIL visual awareness only (DigiKey 2312-DWM3000EVB-ND).",
+   "what": "UWB ranging board that measures distance to another UWB board, for the warehouse R&D concept. Research only, not a collision warning (DigiKey 2312-DWM3000EVB-ND).",
    "price": 30,
    "buy": [
     {
@@ -1417,75 +1043,24 @@
  },
  "recipes": [
   {
-   "id": "assistive-neuro-xr-wheelchair",
-   "name": "Wheelchair Multimodal Assistive & Neuro XR Glasses (AAC + Biosignals)",
-   "summary": "Full multimodal assistive communication XR glasses for wheelchair users combining a 1.27\" RGB OLED HUD with 7 independent non-invasive input/output channels: 9-DOF head aim/nods, dual optical eye blink/wink + lux, sip-and-puff pressure, surface EOG/alpha-EEG with fail-closed lead-off detect, jaw/brow EMG, standard 3.5 mm wheelchair ability switch jack, whisper stereo mics, local AAC voice speaker, and silent temple haptics.",
-   "status": "designed",
+   "id": "biosignal-16ch-concept",
+   "kind": "concept",
+   "electrodes": true,
+   "name": "16-channel biosignal module (R&D concept, text only)",
+   "summary": "A research note on a custom circuit board that would record 16 channels of skin-electrode signals. Text only: no parts list and no wiring.",
+   "status": "idea",
    "by": "HearAura",
-   "soldering": "some",
-   "gives": [
-    "captions",
-    "see-through",
-    "head-direction",
-    "voice-direction",
-    "distance"
-   ],
-   "parts": [
-    "xiao-plain",
-    "oled-127-rgb-ssd1351",
-    "bno085",
-    "mux-pca9548a",
-    "adc-ads1115",
-    "biopotential-ad8232",
-    "electrode-cable-3lead",
-    "electrode-pads-agcl",
-    "emg-grove-detector",
-    "sip-puff-mprls",
-    "blink-lux-vcnl4040-pair",
-    "mics-ics43434-pair",
-    "amp-max98357a",
-    "speaker-mini-oval",
-    "gpio-aw9523",
-    "switch-jack-35mm",
-    "touch-at42qt1010",
-    "haptic-drv2605l",
-    "haptic-motor",
-    "lipo-1200-protected",
-    "fuel-gauge-max17048",
-    "jst-ph-pigtail",
-    "jst-ph-breakout",
-    "stemma-cables-kit",
-    "silicone-ribbon-30awg",
-    "straw-tubing-silicone",
-    "optics-lab-edmund",
-    "mirror",
-    "frames"
-   ],
-   "optional": [
-    "eeg-ironbci-ceegrid",
-    "xiao-sense",
-    "oled-096-rgb-ssd1331",
-    "oled-150-rgb-ssd1351",
-    "oled-112-sh1107",
-    "lens",
-    "beam-splitter"
-   ],
-   "lessons": [
-    "parts",
-    "wake",
-    "screen",
-    "cord",
-    "float",
-    "look",
-    "ears",
-    "eye",
-    "wear"
-   ],
-   "notes": "Penultimate multimodal wheelchair assistive XR build ($292.00 live DigiKey list https://www.digikey.com/en/mylists/list/2D7LPA61MF, 27 lines / 37 units; non-medical assistive research hardware, 0 PL/SIL). CRITICAL ELECTRICAL SAFETY: Body-connected EOG/EEG/EMG electrodes MUST run strictly on isolated battery power (never connect USB-C charger or wall power while any electrode touches skin). Mount the 1200 mAh LiPo, biosignal boards, AAC speaker, and 3.5 mm wheelchair switch jack in a headrest/collar pod so the glasses frame stays light. AD8232 LO+/LO- wire to AW9523 P3/P4 for instant fail-closed ABSTAIN on electrode disconnection. For full 8-channel around-ear Auditory Attention Decoding (AAD) EEG, pair the optional battery-powered PiEEG IronBCI (TI ADS1299, $420) + Open-cEEGrid arrays over OpenGlasses Neuro BLE. See docs/PINOUTS.md Section 8 and docs/SINGLE-COLOR-XR-BUILD-GUIDES.md Section 6.",
+   "soldering": "yes",
+   "gives": [],
+   "parts": [],
+   "optional": [],
+   "lessons": [],
+   "notes": "Text only. This concept touches the skin with electrodes and would need a custom circuit board, so the project publishes no wiring, no parts list and no build steps for it. Nobody has built it. It is not a medical device and makes no medical or health claim. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
    "builds": []
   },
   {
    "id": "display-glasses-pod",
+   "kind": "build",
    "name": "Display glasses with a sensor pod",
    "summary": "Bought display glasses show captions beside whoever is speaking. A small pod you build tells the iPhone where voices are.",
    "status": "designed",
@@ -1533,39 +1108,8 @@
    ]
   },
   {
-   "id": "hearaura-neuro-pro",
-   "name": "HearAura Neuro Pro (16-Ch ADS1299 High-End R&D Biosignal Module)",
-   "summary": "Standalone wireless 16-channel 24-bit biopotential acquisition module (2x TI ADS1299IPAG) with XIAO nRF52840 BLE, bilateral MAXM86161 PPG, CEVA BNO086 IMU, AD5940 bioimpedance/EDA, experimental dual-wavelength ADPD4100 fNIRS, and binocular OV9281 IR eye tracking for custom 4-layer PCB R&D.",
-   "status": "idea",
-   "by": "HearAura",
-   "soldering": "yes",
-   "gives": [
-    "head-direction"
-   ],
-   "parts": [
-    "afe-ads1299-dual",
-    "ppg-maxm86161-pair",
-    "imu-bno086-ic",
-    "eda-ad5940",
-    "fnirs-adpd4100",
-    "fnirs-optics-kit",
-    "eyetrack-ov9281-pair",
-    "xiao-nrf52840",
-    "electrode-pads-agcl",
-    "ldo-tps7a20-kit"
-   ],
-   "optional": [
-    "eval-neuro-pro-kit",
-    "eeg-ironbci-ceegrid"
-   ],
-   "lessons": [
-    "parts"
-   ],
-   "notes": "Custom-PCB sensor selection and procurement BOM (live DigiKey List https://www.digikey.com/en/mylists/list/R08CWGIT2X: $343.49 Core excl. MOQ-10 OV9281 camera + $1,137.02 optional 5 bench eval kits = $1,480.51 combined). NOT a breadboard or manufacturing-ready PCB BOM: MAXM86161, AD5940, and ADPD4100 are WLCSP/OLGA fine-pitch packages requiring custom 4-layer PCBA. CRITICAL ENGINEERING & SAFETY NOTES: (1) ADS1299 requires >=4.75V AVDD-AVSS, so a 1S LiPo cannot feed TPS7A2050 directly without a low-noise boost or bipolar +/-2.5V stage; (2) Strictly isolated battery power only whenever electrodes contact skin (ADS1299EEGFE-PDK is bench-only for phantoms/signal generators, never human-wearable); (3) Isolate/time-multiplex AD5940 EDA excitation from EEG channels; (4) Validate near-eye IR illumination and fNIRS emitters to IEC 62471; (5) Non-medical research hardware at 0 PL/SIL. See docs/HEARAURA-NEURO-PRO-BOM.md and docs/PINOUTS.md Section 9.",
-   "builds": []
-  },
-  {
    "id": "homemade-strip",
+   "kind": "build",
    "name": "Display glasses with a homemade microphone strip",
    "summary": "The bought microphone strip, made yourself: four small microphones taped along a ruler. Cheaper, no soldering, and the camera adds how far away the speaker is.",
    "status": "designed",
@@ -1614,9 +1158,10 @@
   },
   {
    "id": "multi-color-xr-rgb",
-   "name": "Multi-color RGB OLED XR glasses (16-Bit Color HUD)",
-   "summary": "Full-color self-emissive 1.27\" 128x96 RGB OLED XR glasses (true #000000 black background, zero LCD backlight box) for per-speaker color-coded spatial captions, BNO085 head tracking, stereo ICS-43434 DOA mics, haptics, temple tap, and BLE fuel gauge.",
-   "status": "designed",
+   "kind": "concept",
+   "name": "Color screen glasses (R&D concept)",
+   "summary": "A parts list for a one-eye display with a 1.27 inch color OLED, so captions could be colored by speaker. Not tested.",
+   "status": "idea",
    "by": "HearAura",
    "soldering": "some",
    "gives": [
@@ -1653,22 +1198,13 @@
     "lens",
     "beam-splitter"
    ],
-   "lessons": [
-    "parts",
-    "wake",
-    "screen",
-    "cord",
-    "float",
-    "look",
-    "ears",
-    "eye",
-    "wear"
-   ],
-   "notes": "Full-color self-emissive RGB OLED build ($127.54 live DigiKey list https://www.digikey.com/en/mylists/list/674ZDVLP1D with standard xiao-plain, or ~$137.43 with xiao-sense). Uses 20 MHz SPI (D8 SCK, D10 MOSI, D9 CS, D3 DC, AW9523 P0 RST) so it pairs with stereo 2x ICS-43434 mics (D0/D1/D2). Do NOT use a green filter gel; pair with an achromatic doublet lens to prevent RGB color fringing. See docs/PINOUTS.md Section 7 and docs/SINGLE-COLOR-XR-BUILD-GUIDES.md.",
+   "lessons": [],
+   "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. The firmware has no driver for this color screen. Parts and wiring notes are in docs/rd-concepts/DISPLAY-VARIANTS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
    "builds": []
   },
   {
    "id": "one-eye",
+   "kind": "build",
    "name": "One-eye caption glasses",
    "summary": "Captions floating in front of one eye, with the glasses knowing where each voice is and how far away the speaker is.",
    "status": "designed",
@@ -1717,6 +1253,7 @@
   },
   {
    "id": "one-eye-flex",
+   "kind": "build",
    "name": "One-eye caption glasses with the ready-made strip",
    "summary": "The homemade floating screen in front of one eye, with the bought strip doing the listening. Less wiring than four microphones, more soldering than the other strip recipes.",
    "status": "designed",
@@ -1756,6 +1293,7 @@
   },
   {
    "id": "one-eye-strip",
+   "kind": "build",
    "name": "One-eye caption glasses with a microphone strip",
    "summary": "Everything homemade: the floating screen in front of one eye, and four microphones in a row along the top of the frames. The row is easier to get working than microphones at four corners.",
    "status": "designed",
@@ -1805,6 +1343,7 @@
   },
   {
    "id": "respeaker-flex",
+   "kind": "build",
    "name": "Display glasses with a ready-made microphone strip",
    "summary": "As the sensor pod, with a bought four-microphone strip that finds voice direction itself. Less wiring.",
    "status": "designed",
@@ -1842,6 +1381,7 @@
   },
   {
    "id": "screen-only",
+   "kind": "build",
    "name": "Caption screen",
    "summary": "A small screen that shows HearAura's captions. The place to start: about an hour, no soldering.",
    "status": "designed",
@@ -1871,9 +1411,10 @@
   },
   {
    "id": "single-color-xr-pro",
-   "name": "Single-color XR glasses (Higher-End Pro 360)",
-   "summary": "Flagship DIY monochrome green (#5CFF9D) XR glasses: 1.12\" 128x128 OLED + 0.96\" SSD1306 option, XIAO ESP32-S3 Sense, BNO085, 4x ICS-43434 360-degree quad-mic DOA rectangle, silent temple haptics, capacitive tap, and MAX17048 fuel gauge.",
-   "status": "designed",
+   "kind": "concept",
+   "name": "Single-color glasses, four microphones (R&D concept)",
+   "summary": "The 1.12 inch concept with four microphones instead of two, so it could tell ahead from behind. Not tested.",
+   "status": "idea",
    "by": "HearAura",
    "soldering": "some",
    "gives": [
@@ -1910,25 +1451,16 @@
     "optics-lab-edmund",
     "optics-waveguide-jbd"
    ],
-   "lessons": [
-    "parts",
-    "wake",
-    "screen",
-    "cord",
-    "float",
-    "look",
-    "ears",
-    "eye",
-    "wear"
-   ],
-   "notes": "Higher-end DigiKey build ($138.65 electronics cart with quad ICS-43434 65 dB mics for full 360-degree ahead/behind DOA + 128x128 OLED + haptics + fuel gauge + touch). Pair with ~$35 DIY optics, ~$250 Edmund Optics lab glass, or a future JBD 0.13\" MicroLED waveguide engine. See docs/PINOUTS.md and docs/SINGLE-COLOR-XR-BUILD-GUIDES.md.",
+   "lessons": [],
+   "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. The four-microphone direction sums are tested on simulated sound only; with these microphones and this layout they are not. Parts and wiring notes are in docs/rd-concepts/DISPLAY-VARIANTS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
    "builds": []
   },
   {
    "id": "single-color-xr-slim",
-   "name": "Single-color XR glasses (Slim Daily)",
-   "summary": "Lightweight camera-free monochrome green (#5CFF9D) XR glasses with a narrow 0.91\" OLED brow-bar, BNO085 head tracking, stereo DOA mics, and capacitive temple tap.",
-   "status": "designed",
+   "kind": "concept",
+   "name": "Single-color glasses, slim screen (R&D concept)",
+   "summary": "A parts list for a light one-eye display with a 0.91 inch green-filtered screen, a motion sensor, two microphones and a touch pad. Not tested.",
+   "status": "idea",
    "by": "HearAura",
    "soldering": "some",
    "gives": [
@@ -1960,24 +1492,16 @@
     "haptic-drv2605l",
     "haptic-motor"
    ],
-   "lessons": [
-    "parts",
-    "wake",
-    "screen",
-    "cord",
-    "float",
-    "look",
-    "ears",
-    "wear"
-   ],
-   "notes": "Lightest wearable single-color DigiKey build (~$84 electronics + ~$35 optics). Uses XIAO ESP32-S3 without camera for 4 to 5 hr battery life and zero camera weight/heat. See docs/PINOUTS.md and docs/SINGLE-COLOR-XR-BUILD-GUIDES.md.",
+   "lessons": [],
+   "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. The 128x32 screen needs a different screen driver in the firmware. Parts and wiring notes are in docs/rd-concepts/DISPLAY-VARIANTS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
    "builds": []
   },
   {
    "id": "single-color-xr-studio",
-   "name": "Single-color XR glasses (Studio Balanced)",
-   "summary": "High-contrast 1.12\" 128x128 monochrome green XR glasses with XIAO ESP32-S3 Sense camera, BNO085 head tracking, high-SNR stereo ICS-43434 mics, silent temple haptics, capacitive tap, and BLE battery gauge.",
-   "status": "designed",
+   "kind": "concept",
+   "name": "Single-color glasses, 1.12 inch screen (R&D concept)",
+   "summary": "A parts list for a one-eye display with a 128x128 green-filtered screen, the camera board, a motion sensor, two microphones, a vibration motor, a touch pad and a battery gauge. Not tested.",
+   "status": "idea",
    "by": "HearAura",
    "soldering": "some",
    "gives": [
@@ -2013,22 +1537,13 @@
     "optics-lab-edmund",
     "optics-waveguide-jbd"
    ],
-   "lessons": [
-    "parts",
-    "wake",
-    "screen",
-    "cord",
-    "float",
-    "look",
-    "ears",
-    "eye",
-    "wear"
-   ],
-   "notes": "Balanced daily/studio single-color XR build ($120.75 DigiKey electronics + ~$35 optics). Swap oled-112-sh1107 (128x128) for oled-096-stemma (128x64) if you want zero firmware changes. Full wiring and DigiKey Fast Add CSV in docs/PINOUTS.md and docs/SINGLE-COLOR-XR-BUILD-GUIDES.md.",
+   "lessons": [],
+   "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. The 128x128 screen, the vibration motor, the touch pad and the battery gauge all need firmware that does not exist yet. Parts and wiring notes are in docs/rd-concepts/DISPLAY-VARIANTS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
    "builds": []
   },
   {
    "id": "strip-table",
+   "kind": "build",
    "name": "Table captions with the ready-made strip",
    "summary": "The strip and a small screen stand on the table. The screen shows what is said, each speaker's number, and which side they are on. Nothing to wear.",
    "status": "designed",
@@ -2058,6 +1573,7 @@
   },
   {
    "id": "strip-table-glasses",
+   "kind": "build",
    "name": "Display glasses with the strip on the table",
    "summary": "The quickest way to captions beside each speaker: bought display glasses, and the bought strip standing on the table in front of you. No soldering, nothing to build onto the glasses.",
    "status": "designed",
@@ -2090,10 +1606,27 @@
    "builds": []
   },
   {
+   "id": "wheelchair-multimodal-concept",
+   "kind": "concept",
+   "electrodes": true,
+   "name": "Multimodal input glasses (R&D concept, text only)",
+   "summary": "A research note on combining head motion, blink sensing, sip-and-puff, a switch jack and skin-electrode signals as ways to send input. Text only: no parts list and no wiring.",
+   "status": "idea",
+   "by": "HearAura",
+   "soldering": "yes",
+   "gives": [],
+   "parts": [],
+   "optional": [],
+   "lessons": [],
+   "notes": "Text only. This concept touches the skin with electrodes, so the project publishes no wiring, no parts list and no build steps for it. Nobody has built it. It is not a medical device and makes no medical or health claim. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
+   "builds": []
+  },
+  {
    "id": "workplace-cnc-machinery-cobot",
-   "name": "CNC Machine Shop & Cobot Tending-Cell Safety-Glasses HUD",
-   "summary": "Clip-on shop-floor safety-eyewear HUD built for Graft Robotics CNC tending cells (Haas VF-2, Tormach, Robodrill): live 8x8 IR thermal spindle/billet hotspot readout, coolant-mist/VOC air monitor, 4 m ToF clearance, 120 dB stereo mics, glove-friendly 3.5 mm pendant switch jack, and silent haptics.",
-   "status": "designed",
+   "kind": "concept",
+   "name": "Machine-shop clip-on display (R&D concept)",
+   "summary": "A research sketch: a small display clipped to shop eyewear that shows a robot cell's status, with a low-resolution thermal sensor, an air sensor and a distance sensor. Not tested.",
+   "status": "idea",
    "by": "HearAura",
    "soldering": "some",
    "gives": [
@@ -2131,24 +1664,16 @@
     "uwb-dwm3000evb",
     "oled-112-sh1107"
    ],
-   "lessons": [
-    "parts",
-    "wake",
-    "screen",
-    "cord",
-    "float",
-    "look",
-    "ears",
-    "wear"
-   ],
-   "notes": "CNC and cobot cell operator HUD ($224.29 live DigiKey list https://www.digikey.com/en/mylists/list/K4GVNIOTC6; +$30.00 with MLX90640 32x24 thermal camera upgrade). Clips non-invasively onto ANSI Z87.1 safety glasses without obstructing impact coverage. Shows live signed ROBOT.md trust tier, swept-path previews, and thermal hotspot readouts at 0 PL/SIL; never defeat machine door interlocks, light curtains, or hardwired ISO 13850 E-stops. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+   "lessons": [],
+   "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. It is not safety equipment, the thermal and air readings are hobby-sensor numbers, not measurements to act on, and it never replaces door interlocks, light curtains or a hardwired emergency stop. robot-gate is a software check with no PL or SIL credit. Notes are in docs/rd-concepts/WORKPLACE-HELMETS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
    "builds": []
   },
   {
    "id": "workplace-construction-hardhat",
-   "name": "Construction Hard-Hat Spatial HUD & Heavy-Equipment Spotter",
-   "summary": "Non-invasive clip-on hard-hat XR visor combining RGB OLED captions, 4 m laser ToF landmark ranging, +/-200g impact/fall telemetry, diesel NOx/VOC awareness, 120k lux outdoor auto-brightness, 915 MHz LoRa job-site robot link, high-SPL stereo mics, and haptics felt through earmuffs.",
-   "status": "designed",
+   "kind": "concept",
+   "name": "Hard-hat clip-on display (R&D concept)",
+   "summary": "A research sketch: a small display clipped to a hard-hat brim that shows robot status from a job site, with a distance sensor, an air sensor, a light sensor and a LoRa radio. Not tested.",
+   "status": "idea",
    "by": "HearAura",
    "soldering": "some",
    "gives": [
@@ -2188,24 +1713,16 @@
     "uwb-dwm3000evb",
     "gnss-pa1010d"
    ],
-   "lessons": [
-    "parts",
-    "wake",
-    "screen",
-    "cord",
-    "float",
-    "look",
-    "ears",
-    "wear"
-   ],
-   "notes": "Construction job-site hard-hat visor ($230.24 live DigiKey list https://www.digikey.com/en/mylists/list/RDEDDX5PBI). Mount exclusively via non-invasive external brim/accessory-slot clips (NEVER drill, heat, or apply solvents to an ANSI Z89.1 / EN 397 hard-hat shell). All HUD alerts, LoRa robot links, gas indicators, and ADXL375 impact-triggered software_hold broadcasts carry 0 PL/SIL and never replace certified PPE, site spotters, or hardwired ISO 13850 E-stops. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+   "lessons": [],
+   "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. It is not protective equipment, not a gas detector and not a fall detector, and it must never be relied on to warn anyone. Never drill, heat or glue a hard hat. Any robot status it shows is display only: robot-gate is a software check with no PL or SIL credit, and it never replaces a hardwired emergency stop. Notes are in docs/rd-concepts/WORKPLACE-HELMETS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
    "builds": []
   },
   {
    "id": "workplace-field-ag-lora-gnss",
-   "name": "Off-Grid Field, Agriculture & Rover/Drone Commander Helmet",
-   "summary": "Sun-brim outdoor field helmet visor for autonomous tractors, orchard rovers, and inspection drones: PA1010D GNSS GPS geofence HUD, 915 MHz LoRa multi-km command relay, 4 m laser waypoint tagger, BME688 spray-drift weather/baro, 120k lux outdoor auto-contrast, glove switch jack, and haptics.",
-   "status": "designed",
+   "kind": "concept",
+   "name": "Field helmet with GPS and LoRa (R&D concept)",
+   "summary": "A research sketch: a small display on a sun-brim helmet with GPS, a LoRa radio and a distance sensor, for marking waypoints for field robots. Not tested.",
+   "status": "idea",
    "by": "HearAura",
    "soldering": "some",
    "gives": [
@@ -2245,24 +1762,16 @@
     "green-filter-gel",
     "thermal-mlx90640"
    ],
-   "lessons": [
-    "parts",
-    "wake",
-    "screen",
-    "cord",
-    "float",
-    "look",
-    "ears",
-    "wear"
-   ],
-   "notes": "Off-grid agricultural, forestry, and utility field-robotics helmet ($228.24 live DigiKey list https://www.digikey.com/en/mylists/list/21PE1MMMR0; +$21.55 with SAM-M10Q quad-constellation GNSS upgrade). Point your helmet to geo-tag waypoints (BNO085 + PA1010D + VL53L1X) and beam confirmations or 0 PL/SIL software_hold commands over 915 MHz LoRa with zero cellular coverage; never replaces hardwired ISO 13850 / ISOBUS hardware stop systems or FAA Part 107 visual-line-of-sight pilot controls. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+   "lessons": [],
+   "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. It never replaces a tractor's or rover's own stop controls, and a drone pilot must keep visual line of sight under their own rules. Notes are in docs/rd-concepts/WORKPLACE-HELMETS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
    "builds": []
   },
   {
    "id": "workplace-firefighter-thermal-visor",
-   "name": "Firefighter / Search-and-Rescue Thermal Vision & Hazmat Visor (R&D Demo)",
-   "summary": "Showcase R&D helmet visor pairing a live 32x24 MLX90640 Far-IR thermal camera overlay on an RGB OLED with photoacoustic CO2, VOC/barometric floor-altitude, +/-200g man-down impact, and 915 MHz LoRa telemetry to scout robots (Unitree Go2 / Spot / rescue UGVs). NON-NFPA TRAINING DEMO ONLY.",
-   "status": "designed",
+   "kind": "concept",
+   "name": "Thermal camera visor, classroom demo (R&D concept)",
+   "summary": "A research sketch: a 32x24 thermal camera image shown on a small color display, with a CO2 sensor and a LoRa radio, for a robotics classroom demo. Not tested.",
+   "status": "idea",
    "by": "HearAura",
    "soldering": "some",
    "gives": [
@@ -2300,24 +1809,16 @@
     "tof-vl53l5cx-8x8",
     "uwb-dwm3000evb"
    ],
-   "lessons": [
-    "parts",
-    "wake",
-    "screen",
-    "cord",
-    "float",
-    "look",
-    "ears",
-    "wear"
-   ],
-   "notes": "CRITICAL LIFE-SAFETY DISCLAIMER: Non-certified R&D and robotics training-demonstration visor ONLY ($335.24 live DigiKey list https://www.digikey.com/en/mylists/list/6VY6EIXNKT). NOT NFPA 1971, NFPA 1982, NIOSH SCBA, UL 913, or ATEX intrinsically safe. Standard LiPo batteries, 3D-printed housings, and hobby CO2/VOC/thermal sensors must NEVER enter live fires, IDLH smoke, or explosive atmospheres, and must never replace certified thermal imaging cameras (TICs), 4-gas meters, or PASS devices. All robot companion links remain 0 PL/SIL. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+   "lessons": [],
+   "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. Not firefighting or rescue equipment. Never take it into fire, smoke, hazardous air or an explosive atmosphere, and never use it in place of a thermal imaging camera, a gas meter or a PASS device. The battery and printed parts are ordinary hobby parts. Notes are in docs/rd-concepts/WORKPLACE-HELMETS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
    "builds": []
   },
   {
    "id": "workplace-warehouse-fleet-uwb",
-   "name": "Warehouse / Logistics & Multi-AMR Fleet Coordinator Visor",
-   "summary": "Hands-free bump-cap/headband visor for fulfillment floors and mobile robot fleets: 8x8 64-zone VL53L5CX 3D ToF depth array, Qorvo DWM3000 UWB sub-10 cm AMR/forklift ranging, XIAO Sense QR/bin camera, local AAC/voice speaker confirmations, stereo mics, and all-shift 1200 mAh LiPo.",
-   "status": "designed",
+   "kind": "concept",
+   "name": "Warehouse visor with UWB ranging (R&D concept)",
+   "summary": "A research sketch: a small display on a bump cap with an 8x8 depth sensor, a UWB ranging board and the camera board, to show robot positions on a warehouse floor. Not tested.",
+   "status": "idea",
    "by": "HearAura",
    "soldering": "some",
    "gives": [
@@ -2354,18 +1855,8 @@
     "xiao-plain",
     "oled-096-rgb-ssd1331"
    ],
-   "lessons": [
-    "parts",
-    "wake",
-    "screen",
-    "cord",
-    "float",
-    "look",
-    "ears",
-    "eye",
-    "wear"
-   ],
-   "notes": "Warehouse and AMR fleet coordinator visor ($223.03 live DigiKey list https://www.digikey.com/en/mylists/list/PM7HKJNK7O w/ XIAO Sense, or ~$213.14 w/ standard XIAO ESP32-S3). Pairs hands-free QR/pallet dispatch with live 8x8 depth clearance and UWB AMR bearing cues (0 PL/SIL visual awareness only; never replaces forklift/AMR hardware lidar safety scanners or ANSI/ITSDF B56.5 compliance). See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+   "lessons": [],
+   "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. It is not a collision warning. It never replaces the safety scanners on forklifts or mobile robots, or a hardwired emergency stop. Notes are in docs/rd-concepts/WORKPLACE-HELMETS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
    "builds": []
   }
  ]

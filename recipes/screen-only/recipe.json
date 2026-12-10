@@ -1,5 +1,6 @@
 {
  "id": "screen-only",
+ "kind": "build",
  "name": "Caption screen",
  "summary": "A small screen that shows HearAura's captions. The place to start: about an hour, no soldering.",
  "status": "designed",

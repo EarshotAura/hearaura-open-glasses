@@ -1,8 +1,9 @@
 {
  "id": "single-color-xr-pro",
- "name": "Single-color XR glasses (Higher-End Pro 360)",
- "summary": "Flagship DIY monochrome green (#5CFF9D) XR glasses: 1.12\" 128x128 OLED + 0.96\" SSD1306 option, XIAO ESP32-S3 Sense, BNO085, 4x ICS-43434 360-degree quad-mic DOA rectangle, silent temple haptics, capacitive tap, and MAX17048 fuel gauge.",
- "status": "designed",
+ "kind": "concept",
+ "name": "Single-color glasses, four microphones (R&D concept)",
+ "summary": "The 1.12 inch concept with four microphones instead of two, so it could tell ahead from behind. Not tested.",
+ "status": "idea",
  "by": "HearAura",
  "soldering": "some",
  "gives": [
@@ -39,17 +40,7 @@
   "optics-lab-edmund",
   "optics-waveguide-jbd"
  ],
- "lessons": [
-  "parts",
-  "wake",
-  "screen",
-  "cord",
-  "float",
-  "look",
-  "ears",
-  "eye",
-  "wear"
- ],
- "notes": "Higher-end DigiKey build ($138.65 electronics cart with quad ICS-43434 65 dB mics for full 360-degree ahead/behind DOA + 128x128 OLED + haptics + fuel gauge + touch). Pair with ~$35 DIY optics, ~$250 Edmund Optics lab glass, or a future JBD 0.13\" MicroLED waveguide engine. See docs/PINOUTS.md and docs/SINGLE-COLOR-XR-BUILD-GUIDES.md.",
+ "lessons": [],
+ "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. The four-microphone direction sums are tested on simulated sound only; with these microphones and this layout they are not. Parts and wiring notes are in docs/rd-concepts/DISPLAY-VARIANTS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
  "builds": []
 }

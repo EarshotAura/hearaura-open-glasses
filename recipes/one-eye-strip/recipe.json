@@ -1,5 +1,6 @@
 {
  "id": "one-eye-strip",
+ "kind": "build",
  "name": "One-eye caption glasses with a microphone strip",
  "summary": "Everything homemade: the floating screen in front of one eye, and four microphones in a row along the top of the frames. The row is easier to get working than microphones at four corners.",
  "status": "designed",

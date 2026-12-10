@@ -1,8 +1,9 @@
 {
  "id": "workplace-firefighter-thermal-visor",
- "name": "Firefighter / Search-and-Rescue Thermal Vision & Hazmat Visor (R&D Demo)",
- "summary": "Showcase R&D helmet visor pairing a live 32x24 MLX90640 Far-IR thermal camera overlay on an RGB OLED with photoacoustic CO2, VOC/barometric floor-altitude, +/-200g man-down impact, and 915 MHz LoRa telemetry to scout robots (Unitree Go2 / Spot / rescue UGVs). NON-NFPA TRAINING DEMO ONLY.",
- "status": "designed",
+ "kind": "concept",
+ "name": "Thermal camera visor, classroom demo (R&D concept)",
+ "summary": "A research sketch: a 32x24 thermal camera image shown on a small color display, with a CO2 sensor and a LoRa radio, for a robotics classroom demo. Not tested.",
+ "status": "idea",
  "by": "HearAura",
  "soldering": "some",
  "gives": [
@@ -40,16 +41,7 @@
   "tof-vl53l5cx-8x8",
   "uwb-dwm3000evb"
  ],
- "lessons": [
-  "parts",
-  "wake",
-  "screen",
-  "cord",
-  "float",
-  "look",
-  "ears",
-  "wear"
- ],
- "notes": "CRITICAL LIFE-SAFETY DISCLAIMER: Non-certified R&D and robotics training-demonstration visor ONLY ($335.24 live DigiKey list https://www.digikey.com/en/mylists/list/6VY6EIXNKT). NOT NFPA 1971, NFPA 1982, NIOSH SCBA, UL 913, or ATEX intrinsically safe. Standard LiPo batteries, 3D-printed housings, and hobby CO2/VOC/thermal sensors must NEVER enter live fires, IDLH smoke, or explosive atmospheres, and must never replace certified thermal imaging cameras (TICs), 4-gas meters, or PASS devices. All robot companion links remain 0 PL/SIL. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+ "lessons": [],
+ "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. Not firefighting or rescue equipment. Never take it into fire, smoke, hazardous air or an explosive atmosphere, and never use it in place of a thermal imaging camera, a gas meter or a PASS device. The battery and printed parts are ordinary hobby parts. Notes are in docs/rd-concepts/WORKPLACE-HELMETS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
  "builds": []
 }
