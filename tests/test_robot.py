@@ -545,7 +545,10 @@ class Hold(Base):
         self.ev("HOLD 0 {seq} long")
         self.r.double_shake()
         self.assertEqual(self.stub.bodies("/v1/hold"), [])
-        self.assertIn("SIM HOLD\nNO MOVE IN FLIGHT\nnothing sent", self.drawn(6))
+        # The robot card holds slot 5 in this Card-fallback rig, so the
+        # notice is an Alert and the card that can still be approved stays.
+        self.assertIn("SIM HOLD NO MOVE IN FLIGHT", self.drawn(5))
+        self.assertEqual(self.drawn(6)[-1].splitlines()[-1], "SIM no hardware")
 
     def test_link_loss_during_move_sends_hold(self):
         self._in_flight()

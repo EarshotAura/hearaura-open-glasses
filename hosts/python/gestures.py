@@ -10,7 +10,9 @@ only on results newer than the last one you used.
 Rules (PLAN W2 and docs/PROTOCOL.md, draft 0.6):
 
 - Approval needs a nod plus a deliberate second input: an `APPROVE ... tap`
-  at or after the nod, or a second nod, within 2 s. Only nods that start
+  at or after the nod, or a second nod, within 2 s. The two nods of a
+  nod+nod come from the same source (both from Sensors, or both
+  `APPROVE ... nod` events), because one physical nod can arrive both ways. Only nods that start
   after the prompt has been on screen for 1 s count. One input alone never
   approves.
 - HOLD is a double shake: two shakes, each with at least 3 fast yaw
@@ -262,12 +264,19 @@ def detect(samples, *, inputs=(), prompt_shown_at=None, robot_session=False,
     approvals = []
     if prompt_shown_at is not None:
         floor = float(prompt_shown_at) + th.prompt_min_visible_s
-        counted = sorted(nt for nt in list(nods) + nod_times if nt[0] >= floor)
-        for idx, (start, end) in enumerate(counted):
-            for later_start, later_end in counted[idx + 1:]:
-                if later_start >= end and later_end - end <= th.pair_window_s:
-                    approvals.append((later_end, "nod+nod"))
-                    break
+        # Sensors nods and `APPROVE ... nod` events may be the same physical
+        # nod seen twice (glasses can stream Sensors and send nod events), so
+        # a nod+nod pair only ever uses two nods from the same source.
+        imu = sorted(nt for nt in nods if nt[0] >= floor)
+        evt = sorted(nt for nt in nod_times if nt[0] >= floor)
+        counted = sorted(imu + evt)
+        for source in (imu, evt):
+            for idx, (start, end) in enumerate(source):
+                for later_start, later_end in source[idx + 1:]:
+                    if later_start >= end and later_end - end <= th.pair_window_s:
+                        approvals.append((later_end, "nod+nod"))
+                        break
+        for start, end in counted:
             for tap in taps:
                 if tap >= max(end, floor) and tap - end <= th.pair_window_s:
                     approvals.append((tap, "nod+tap"))

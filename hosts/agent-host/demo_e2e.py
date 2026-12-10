@@ -626,11 +626,10 @@ def main(argv=None):
     ap.add_argument("--with-real-hold", action="store_true",
                     help="Craig only: send the step 7 HOLD to the real gate (latches until he releases it)")
     ap.add_argument("--frames-out", help="write every drawn frame as JSON here")
-    ap.add_argument("--yes-real-hold", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
     rep = Report()
 
-    if args.with_real_hold and not args.yes_real_hold:
+    if args.with_real_hold:
         print("--with-real-hold latches a software HOLD on the REAL gate at 127.0.0.1:8785.\n"
               "Only Craig can release it (commission tier). Type HOLD to go on: ", end="", flush=True)
         if not sys.stdin.isatty() or sys.stdin.readline().strip() != "HOLD":

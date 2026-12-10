@@ -55,6 +55,8 @@ HARD_DENY_CASES = [
     ("mcp__plugin_graft-robotics_graft-robotics__propose_motion", {}),
     ("mcp__claude_ai_Graft_Robotics__verify_passport", {}),
     ("mcp__robot-gate__arm", {}),
+    # Latches a HOLD on the real gate that only Craig can release.
+    ("mcp__plugin_graft-robotics_graft-robotics__software_hold", {"reason": "x"}),
 ]
 
 
@@ -129,6 +131,9 @@ class Stub:
                     self.close_connection = True
                     self.connection.close()
                     return
+                if mode.startswith("status:"):
+                    _, code, err = mode.split(":", 2)
+                    return self._send(int(code), {"error": err, "code": err})
                 if mode == "500":
                     return self._send(500, {"error": "boom", "code": "host_error"})
                 if mode == "garbage":
@@ -297,7 +302,6 @@ class HardDeny(unittest.TestCase):
             ("Read", {"file_path": "/home/x/bob/README.md"}),
             ("Write", {"file_path": "/tmp/a", "content": "delivery is live: true"}),  # no bob
             ("Bash", {"command": "grep -r alive ~/bob"}),
-            ("mcp__plugin_graft-robotics_graft-robotics__software_hold", {"reason": "x"}),
             ("mcp__plugin_graft-robotics_graft-robotics__get_cell_status", {}),
             ("mcp__claude_ai_Graft_Robotics__explain_deny_code", {"code": "X"}),
             ("mcp__other__arm", {}),
@@ -359,6 +363,56 @@ class NotLive(unittest.TestCase):
             self.assertIsNone(cp.pager_decision(pager_event(), s.addr))
         finally:
             s.close()
+
+
+class RefusedBeforeQueue(unittest.TestCase):
+    def test_refusals_before_anything_is_drawn_fall_through(self):
+        for mode in ("status:503:queue_full", "status:422:bad_field", "status:400:bad_json",
+                     "status:413:too_large", "status:415:unsupported_media_type"):
+            with self.subTest(mode=mode):
+                s = Stub(prompt=mode)
+                try:
+                    self.assertIsNone(cp.pager_decision(pager_event(), s.addr))
+                    self.assertIn("/prompt", s.paths())
+                finally:
+                    s.close()
+
+    def test_other_errors_still_deny(self):
+        # A 503 that is not queue_full, or a 5xx, may follow a drawn prompt.
+        for status, resp in ((503, {"code": "host_error"}), (503, None), (500, {"code": "queue_full"}),
+                             (404, {"code": "not_found"})):
+            with self.subTest(status=status, resp=resp):
+                self.assertEqual(cp.map_prompt_response(status, resp), cp.pr_deny(cp.ERROR_MESSAGE))
+
+    def test_real_host_queue_full_falls_through(self):
+        h = RealHost(nod=False)
+        try:
+            h.host.max_queue = 0
+            self.assertIsNone(cp.pager_decision(pager_event(), h.addr))
+            self.assertEqual(list(h.host.history), [])
+        finally:
+            h.close()
+
+
+class RowBreak(unittest.TestCase):
+    def test_space_at_the_row_break_is_not_approvable(self):
+        base = "x" * 20
+        for cmd in (base + " /tmp/aaaaa", base + "a /tmp/aaaa", "ls -la /tmp ", "ls "):
+            with self.subTest(cmd=cmd):
+                title, why = cp.prompt_card(pager_event(cmd))
+                self.assertIsNone(title, why)
+        title, lines = cp.prompt_card(pager_event(base + "a/" + "b" * 10))
+        self.assertEqual(lines, [base + "a", "/" + "b" * 10])
+
+    def test_rows_read_back_to_the_exact_command(self):
+        for n in range(22, 43):
+            for i in range(n):
+                cmd = "".join("y" if j != i else " " for j in range(n))
+                title, lines = cp.prompt_card(pager_event(cmd))
+                if title is None:
+                    continue
+                shown = [ln.rstrip(" ") for ln in lines]  # what padding leaves visible
+                self.assertEqual("".join(shown), cmd, (n, i))
 
 
 class AfterDisplay(unittest.TestCase):

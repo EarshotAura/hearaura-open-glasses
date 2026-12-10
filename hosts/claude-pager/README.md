@@ -23,15 +23,19 @@ The logic is in `claude_pager.py`; the three scripts are thin wrappers.
    printable ASCII with no newline, at most 42 characters, and fit rows 2
    and 3 of the card exactly as typed, together with a `cwd:<dir>` marker
    (row 3 when the command fits row 2, else the title). Nothing is cut.
-   Anything else shows a display-only `SEE SCREEN` card and falls through to
+   A trailing space, or a space on either side of the row 2 / row 3 break,
+   is not approvable either, because padding makes it invisible. Anything else shows a display-only `SEE SCREEN` card and falls through to
    the terminal. Most requests end at the terminal.
-3. **Once a prompt is sent, only an approval allows.** An explicit deny, the
+3. **Refused before it was queued means no decision.** agent-host answers
+   400, 411, 413, 415, 422 or 503 `queue_full` before anything is drawn, so
+   the hook prints nothing and the terminal handles the request.
+4. **Once a prompt is sent, only an approval allows.** An explicit deny, the
    30 s TTL, stale sensors, link loss, a different prompt answered, a host
    error, a bad reply or the hook's own 140 s timeout all print deny with a
    message. The allow output is exactly
    `{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}`,
    never with `updatedInput` or `updatedPermissions`.
-4. **Gate-admin requests are denied** before anything is shown (the same
+5. **Gate-admin requests are denied** before anything is shown (the same
    check as the guard).
 
 Row 4 of every card reads `TERMINAL ALSO LIVE`: whether the interactive
@@ -48,8 +52,9 @@ case-insensitive, also with quotes and backslashes removed) contains
 `hardware_estop_present`, or that sets a `live` flag (`live: true`,
 `live=true`, `--live`) while naming `bob`. It also denies every
 graft-robotics or robot-gate MCP tool except `get_cell_status`,
-`get_scene_marks`, `explain_deny_code`, `run_compliance_check` and
-`software_hold`. If it cannot read its input it denies.
+`get_scene_marks`, `explain_deny_code` and `run_compliance_check`.
+`software_hold` is denied too: it latches a HOLD on the real gate, and only
+Craig can release one. If it cannot read its input it denies.
 
 `:8785` blocks every agent call to robot-gate from these sessions, GETs
 included: agents reach the gate only through agent-host. A session with

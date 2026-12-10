@@ -104,7 +104,9 @@ class PromptFallback(unittest.TestCase):
     def test_card_slot4_on_050(self):
         about = {"link": 1, "firmware": "0.5.0", "kinds": [1, 2, 3, 4, 5, 6, 7]}
         kinds = send.parse_about_kinds(about)
-        for ttl, code in ((15, 2), (30, 2), (60, 3), (120, 3)):
+        # The card must outlast the host's answer window: a 30 s prompt gets
+        # the 60 s card (a 15 s card would vanish while it can still be approved).
+        for ttl, code in ((15, 2), (30, 3), (60, 3), (120, 3)):
             mode, frames = send.prompt_frames(7, "RUN? claude", LINES, kinds, ttl_s=ttl)
             self.assertEqual(mode, "card4")
             self.assertEqual(len(frames), 1)
@@ -114,6 +116,13 @@ class PromptFallback(unittest.TestCase):
             self.assertEqual((f[3] >> 3) & 0x03, code)
             self.assertEqual(f[4:].decode(), "RUN? claude\n" + "\n".join(LINES))
         self.assertEqual(send.prompt_clear_frames("card4"), [bytes([6, 4, 0x80, 0x04])])
+        card_s = {2: 15, 3: 60}
+        for ttl in (15, 30, 60, 120):
+            code, answer_s = send.card_prompt_ttl(ttl)
+            self.assertGreaterEqual(card_s[code], answer_s)
+            self.assertEqual(send.prompt_answer_s("card4", ttl), answer_s)
+            self.assertLessEqual(send.prompt_answer_s("note", ttl), send.NOTE_VISIBLE_S)
+            self.assertEqual(send.prompt_answer_s("kind8", ttl), ttl)
 
     def test_note_on_040_and_without_about(self):
         for about in ({"firmware": "0.4.0", "kinds": [1, 2, 3, 4]}, None):

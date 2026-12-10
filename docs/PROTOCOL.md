@@ -10,13 +10,17 @@ Two words used below: the **glasses** are the device you wear, and the
 **host** is whatever drives them (a phone, a laptop, a small computer in a
 pocket).
 
-## Draft 0.6 (simulator only)
+## Draft 0.6 (software only)
 
 Sections marked **draft 0.6** add three things for hosts that ask the wearer
 a yes or no question: caption kind 8 (Prompt), a label grammar for the
 Events characteristic, and two About fields (`events`, `inputs`). Draft 0.6
-runs in the simulators only. No firmware parses it yet: firmware `0.5.0`
-drops kind 8 as an unknown kind and does not send Events. The bytes may
+runs in software only. The simulator bridge (`hosts/sim/bridge.py`
+`/input`) sends Sensors and Events, but no simulator advertises or draws
+kind 8 yet (its About lists kinds 1 to 7), so every simulator run uses the
+Card fallback. The kind 8 bytes are checked by `hosts/python/send.py
+--dry-run` and `tests/test_send.py`. No firmware parses draft 0.6 yet:
+firmware `0.5.0` drops kind 8 as an unknown kind and does not send Events. The bytes may
 still change before a firmware release adopts them. Everything outside the
 draft 0.6 sections is unchanged.
 
@@ -83,7 +87,7 @@ UTF-8 text: `[kind, arg1, bearing, flags, utf8...]`.
 | 5 | Alert | Non-destructive sound or safety alert overlay with auto-TTL; preserves `lastFinal` underneath |
 | 6 | Card | Structured multi-line HUD card in a numbered slot (`0..15`), optional head-up glance gating and TTL |
 | 7 | Radar | Multi-speaker spatial radar pips and optional Take Turns cue for the caption top strip |
-| 8 | Prompt | **Draft 0.6, simulator only.** A question card the wearer can answer with head or button input. Never fragmented |
+| 8 | Prompt | **Draft 0.6, no renderer yet.** A question card the wearer can answer with head or button input. Never fragmented |
 | 9 to 127 | Reserved | Reserved for later versions of this link |
 | 128 to 255 | Private | Yours: for experiments between your own host and your own glasses |
 
@@ -176,7 +180,7 @@ across the top 10 pixels of the caption view.
 - Freshness: the radar strip expires automatically after 10 seconds without
   an update, or immediately on `kind = 3` (`Clear`).
 
-### Kind 8: Prompt (`PROMPT`, draft 0.6, simulator only)
+### Kind 8: Prompt (`PROMPT`, draft 0.6, no renderer yet)
 
 A question for the wearer, such as "may this command run?". The glasses
 draw it and report inputs on Events; the host decides what the inputs mean.
@@ -245,12 +249,15 @@ When a host wants to show a `PROMPT` (`kind = 8`, draft 0.6) and
 `ABOUT.kinds` does not contain 8:
 
 - If `ABOUT.kinds` contains 6 (firmware `0.5.0`): send a `CARD` in slot
-  **4** with `glance_only` clear, the same 4 lines, and the nearest Card TTL
-  (`15 s` for a 15 s or 30 s prompt, `60 s` for 60 s or 120 s). Clear slot 4
-  with `clear_slot` when the prompt ends. Also use this when the kind 8 frame
+  **4** with `glance_only` clear, the same 4 lines, and the shortest Card TTL
+  that covers the prompt (`15 s` for a 15 s prompt, `60 s` otherwise). The
+  host accepts answers only while the card is drawn: for the prompt TTL,
+  capped at 60 s, so a 120 s prompt ends at 60 s. Clear slot 4 with
+  `clear_slot` as soon as the prompt ends. Also use this when the kind 8 frame
   does not fit the MTU.
 - Otherwise (`v0.4.0` glasses, or no About): send one `kind = 4` (`Note`)
-  line, `<title>: <line 2>`.
+  line, `<title>: <line 2>`. A Note shows for 20 s, so the host accepts
+  answers for at most 20 s.
 - In both fallbacks the glasses draw text only. Answers come from Sensors
   (head gestures the host detects) and the host's own inputs.
 
@@ -307,10 +314,11 @@ host can decide what to send:
  "mics":"row","camera":true,"kinds":[1,2,3,4,5,6,7],"ai":["voice-direction","face-distance"]}
 ```
 
-Draft 0.6 glasses (today only the simulators) add kind 8 and two fields:
+Draft 0.6 glasses would add kind 8 and two fields. Nothing sends this About
+yet; the simulator's About lists kinds 1 to 7:
 
 ```json
-{"link":1,"firmware":"sim","screen":[128,64],"motion":true,
+{"link":1,"firmware":"0.6.0-draft","screen":[128,64],"motion":true,
  "mics":"row","camera":false,"kinds":[1,2,3,4,5,6,7,8],"ai":["voice-direction"],
  "events":[2,3],"inputs":["tap","long","nod","shake"]}
 ```

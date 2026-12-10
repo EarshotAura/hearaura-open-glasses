@@ -18,8 +18,8 @@ Examples:
         python3 send.py --prompt --prompt-id 7 --prompt-ttl 30 --dry-run
     python3 send.py --decode-event 02415050524f5645203720312074617020
 
-Kind 8 (Prompt) and the Events grammar are draft 0.6: simulator only, not
-yet parsed by any firmware.
+Kind 8 (Prompt) and the Events grammar are draft 0.6. No firmware or
+simulator draws kind 8 yet, so simulator runs use the Card fallback.
 
 The wire format is documented in ../../docs/PROTOCOL.md.
 """
@@ -37,7 +37,7 @@ ABOUT = "8e7f1a50-0871-4a2c-9d4b-6a1b5c0e0005"
 EVENTS = "8e7f1a50-0871-4a2c-9d4b-6a1b5c0e0006"
 
 LIVE, FINAL, CLEAR, NOTE, ALERT, CARD, RADAR = 1, 2, 3, 4, 5, 6, 7
-PROMPT = 8  # draft 0.6, simulator only
+PROMPT = 8  # draft 0.6, no renderer yet
 UNKNOWN_BEARING = 0x80
 DEFAULT_MTU = 247
 
@@ -419,9 +419,36 @@ def prompt_mode(supported_kinds):
     return "note"
 
 
-def _nearest_card_ttl_code(ttl_s):
-    # Card TTL codes 2 = 15 s, 3 = 60 s. Ties go to the shorter TTL.
-    return 2 if abs(ttl_s - 15) <= abs(ttl_s - 60) else 3
+def card_prompt_ttl(ttl_s):
+    """`(card_ttl_code, answer_s)` for a prompt drawn as a Card.
+
+    The Card must stay on screen for as long as the host accepts an answer,
+    so it gets the shortest Card TTL that is at least the prompt TTL
+    (code 2 = 15 s for a 15 s prompt, code 3 = 60 s otherwise), and the
+    host stops accepting answers at `answer_s`: the prompt TTL, capped at the
+    60 s Card TTL. The host clears the slot as soon as the prompt ends.
+    """
+    ttl_s = int(ttl_s)
+    if ttl_s <= 15:
+        return 2, ttl_s
+    return 3, min(ttl_s, 60)
+
+
+NOTE_VISIBLE_S = 20  # firmware HUD_CAPTION_TTL_MS: a Note line shows for 20 s
+
+
+def prompt_answer_s(mode, ttl_s):
+    """How long a host may accept answers to a prompt drawn in `mode`.
+
+    Never longer than the prompt stays drawn: kind 8 keeps the prompt TTL,
+    the Card fallback is capped at its Card TTL (card_prompt_ttl), and the
+    Note fallback at the 20 s a Note line stays up.
+    """
+    if mode == "card4":
+        return card_prompt_ttl(ttl_s)[1]
+    if mode == "note":
+        return min(int(ttl_s), NOTE_VISIBLE_S)
+    return int(ttl_s)
 
 
 def prompt_frames(prompt_id, title, lines, supported_kinds, ttl_s=30,
@@ -442,7 +469,7 @@ def prompt_frames(prompt_id, title, lines, supported_kinds, ttl_s=30,
             return mode, [frame]
         mode = "card4" if CARD in supported_kinds else "note"
     if mode == "card4":
-        card_flags = _nearest_card_ttl_code(ttl_s) << 3  # glance_only 0
+        card_flags = card_prompt_ttl(ttl_s)[0] << 3  # glance_only 0
         return mode, frames(CARD, payload, room=max(20, int(mtu) - 3), arg1=PROMPT_CARD_SLOT,
                             flags=card_flags)
     body = lines[0] if lines else ""
@@ -631,7 +658,7 @@ def build_parser():
     mode.add_argument(
         "--prompt",
         action="store_true",
-        help="send kind=8 PROMPT (draft 0.6, simulator only): title + 3 lines, newline-delimited",
+        help="send kind=8 PROMPT (draft 0.6, no renderer yet): title + 3 lines, newline-delimited",
     )
     mode.add_argument("--about", action="store_true", help="read and print the glasses ABOUT JSON")
     mode.add_argument(

@@ -156,6 +156,25 @@ class Approval(unittest.TestCase):
         r = gestures.detect(self.nod_nod(0.5), prompt_shown_at=None)
         self.assertIsNone(r.action)
 
+    def test_one_nod_seen_on_sensors_and_as_an_event_does_not_approve(self):
+        # Glasses that stream Sensors and also send `APPROVE ... nod` report
+        # one physical nod twice. That is still one nod.
+        a, t = nod_keys(3.0)
+        samples = render(join(still(0, 3.0), a, still(t, t + 1.0)))
+        self.assertEqual(len(gestures.find_nods(samples)), 1)
+        for at in (t, t + 0.1, t + 0.5):
+            with self.subTest(event_at=at):
+                r = gestures.detect(samples, inputs=[(at, "APPROVE", "nod")], prompt_shown_at=0.0)
+                self.assertIsNone(r.action, r.approvals)
+        # Two nods from one source still pair: two events, or two sensor nods.
+        r = gestures.detect([], inputs=[(3.0, "APPROVE", "nod"), (3.5, "APPROVE", "nod")],
+                            prompt_shown_at=0.0)
+        self.assertEqual(r.gesture, "nod+nod")
+        # One nod plus a tap still approves, whichever way the nod arrived.
+        r = gestures.detect(samples, inputs=[(t, "APPROVE", "nod"), (t + 0.3, "APPROVE", "tap")],
+                            prompt_shown_at=0.0)
+        self.assertEqual(r.gesture, "nod+tap")
+
     def test_tap_alone_or_before_nod_does_not_approve(self):
         a, t = nod_keys(3.0)
         samples = render(join(still(0, 3.0), a, still(t, t + 1.0)))

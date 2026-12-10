@@ -64,9 +64,11 @@ HARD_DENY_SUBSTRINGS = (
 _BOB_LIVE = re.compile(
     r"""(?<![a-z0-9_])live["']?\s*[:=]\s*["']?(true|1|yes|on)(?![a-z0-9_])|--live(?![a-z0-9_-])""")
 _GATE_MCP = re.compile(r"^mcp__.*(graft[-_]?robotics|robot[-_]?gate)")
+# software_hold is not here: it latches a HOLD on the real gate through the
+# bridge, and only Craig can release that. Agents send HOLD only through
+# agent-host (a wearer's double shake during a SIM move).
 READ_ONLY_GATE_TOOLS = frozenset({
     "get_cell_status", "get_scene_marks", "explain_deny_code", "run_compliance_check",
-    "software_hold",
 })
 GATE_ADMIN_MESSAGE = "gate admin action blocked"
 
@@ -230,6 +232,9 @@ def prompt_card(event):
         return None, "no command"
     if not _PRINTABLE.match(cmd):
         return None, "odd characters"
+    if cmd != cmd.rstrip(" "):
+        # The renderer pads rows with spaces, so a trailing space is invisible.
+        return None, "trailing space"
     if len(cmd) > 2 * LINE_MAX:
         return None, "command too long"
     label = agent_label(event.get("session_id"))
@@ -244,6 +249,11 @@ def prompt_card(event):
         return None, "cwd name too long"
     if len(cmd) <= LINE_MAX:
         return title, [cmd]
+    if cmd[LINE_MAX - 1] == " " or cmd[LINE_MAX] == " ":
+        # A space at the row break would read the same as no space (row 2
+        # padded, or row 3 starting blank), so the wearer could not tell
+        # `a /b` from `a/b`. Show it on the screen instead.
+        return None, "space at row break"
     return title, [cmd[:LINE_MAX], cmd[LINE_MAX:]]
 
 
@@ -299,8 +309,23 @@ def pager_decision(event, addr=None, prompt_timeout=PROMPT_TIMEOUT_S):
     return map_prompt_response(status, resp)
 
 
+# agent-host answers these before it queues anything (bad request, too
+# large, validation, queue full), so nothing can be on the glasses yet.
+REFUSED_BEFORE_QUEUE = {400: None, 411: None, 413: None, 415: None, 422: None,
+                        503: "queue_full"}
+
+
 def map_prompt_response(status, resp):
-    """6. and 7.: only a well-formed approval allows."""
+    """6. and 7.: only a well-formed approval allows.
+
+    A refusal agent-host gives before it queues the prompt falls through to
+    the terminal (nothing was drawn). Any other non-200 reply denies, because
+    the prompt may have been shown.
+    """
+    if status in REFUSED_BEFORE_QUEUE:
+        code = REFUSED_BEFORE_QUEUE[status]
+        if code is None or (isinstance(resp, dict) and resp.get("code") == code):
+            return None
     if status != 200 or not isinstance(resp, dict):
         return pr_deny(ERROR_MESSAGE)
     decision, reason, shown = resp.get("decision"), resp.get("reason"), resp.get("shown")

@@ -117,5 +117,45 @@ class RelayWithHold(Base):
         self.assertIn("not dry-run approved", ex["error"])
 
 
+class RealHoldNeedsAPerson(unittest.TestCase):
+    """--with-real-hold must stop unless a person types HOLD at a terminal.
+    Bridge is replaced so that, if the check ever failed, the run stops before
+    anything starts; nothing here reaches robot-gate."""
+
+    def setUp(self):
+        import io
+        from unittest import mock
+        import demo_e2e
+        self.demo = demo_e2e
+        self.started = []
+        self.patches = [
+            mock.patch.object(demo_e2e, "Bridge", side_effect=self._refuse),
+            mock.patch.object(demo_e2e, "GateRelay", side_effect=self._refuse),
+            mock.patch.object(demo_e2e, "StubGate", side_effect=self._refuse),
+            mock.patch.object(sys, "stdin", io.StringIO("HOLD\n")),  # not a TTY
+            mock.patch.object(sys, "stdout", io.StringIO()),
+            mock.patch.object(sys, "stderr", io.StringIO()),
+        ]
+        for p in self.patches:
+            p.start()
+
+    def tearDown(self):
+        for p in reversed(self.patches):
+            p.stop()
+
+    def _refuse(self, *a, **kw):
+        self.started.append(a)
+        raise RuntimeError("the demo started without a person confirming")
+
+    def test_no_tty_stops_before_anything_starts(self):
+        self.assertEqual(self.demo.main(["--with-real-hold"]), 2)
+        self.assertEqual(self.started, [])
+
+    def test_there_is_no_flag_that_skips_the_confirmation(self):
+        with self.assertRaises(SystemExit):
+            self.demo.main(["--with-real-hold", "--yes-real-hold"])
+        self.assertEqual(self.started, [])
+
+
 if __name__ == "__main__":
     unittest.main()

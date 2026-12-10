@@ -60,9 +60,17 @@ The full shapes are in the W0 interface note that the plan points to.
   Prompt ids are not reused within TTL + 30 s. Repeated `seq` values within
   5 s are ignored.
 - **Reconnect:** the id counter and `seq` dedupe reset, and the host sends
-  `[8,0,0x80,0x02]` (if the glasses list kind 8) and clears card slot 4.
+  `[8,0,0x80,0x02]` (if the glasses list kind 8) and clears card slots 4
+  and 5.
 - **Prompt mode** follows About: kind 8 when listed, else Card slot 4 (slot 5
-  for robot prompts), else one Note line.
+  for robot prompts), else one Note line. Answers count only while the
+  prompt is drawn: the Card gets the shortest Card TTL that covers the
+  prompt (15 s or 60 s), and a Card prompt ends at 60 s at most, a Note
+  prompt at 20 s. While a robot prompt holds card slot 5, other slot 5
+  notices (a HOLD with no move in flight, a HOLD result) go out as an Alert
+  and the card waits until the prompt ends.
+- **Nod+nod** uses two nods from the same source (two Sensors nods, or two
+  `APPROVE ... nod` events), since glasses may report one nod both ways.
 
 ## Robot session and HOLD
 

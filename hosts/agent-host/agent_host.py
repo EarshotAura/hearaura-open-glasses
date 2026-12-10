@@ -247,7 +247,7 @@ def _downgraded(kind, arg1, flags, text, kinds):
 
 class Prompt:
     __slots__ = ("req", "nonce", "queued_at", "prompt_id", "shown_at", "mode", "slot",
-                 "inputs", "done", "result", "n_more")
+                 "answer_s", "inputs", "done", "result", "n_more")
 
     def __init__(self, req, nonce, queued_at):
         self.req = req
@@ -257,6 +257,7 @@ class Prompt:
         self.shown_at = None
         self.mode = None
         self.slot = None
+        self.answer_s = req["ttl_s"]  # set again when drawn (send.prompt_answer_s)
         self.inputs = []  # (t, verb, modifier) for gestures.detect
         self.done = False
         self.result = None
@@ -473,6 +474,7 @@ class AgentHost:
                 "visible_prompt": None if v is None else {
                     "prompt_id": v.prompt_id, "nonce": v.nonce, "source": v.req["source"],
                     "shown_at_ms": int(v.shown_at * 1000), "ttl_s": v.req["ttl_s"],
+                    "answer_s": v.answer_s, "mode": v.mode,
                 },
                 "robot_session": robot,
                 "move_in_flight": self._move_in_flight(),
@@ -513,7 +515,11 @@ class AgentHost:
         # Run once per connection, with the kinds known at the time.
         if self._reset_pending and self.link == "live":
             self._reset_pending = False
-            self._send(send.reconnect_reset_frames(self.kinds))
+            frames = send.reconnect_reset_frames(self.kinds)
+            if send.CARD in self.kinds:
+                # Slot 5 may still hold a robot prompt from the last connection.
+                frames.append(card_clear_frame(SLOT_ROBOT))
+            self._send(frames)
 
     def _on_disconnect(self, now):
         holds = []
@@ -574,7 +580,7 @@ class AgentHost:
             if now - p.queued_at >= p.req["ttl_s"]:
                 self._end(p, "deny", "ttl", now, advance=False)  # never drawn: no_decision
         v = self.visible
-        if v is not None and now - v.shown_at >= v.req["ttl_s"]:
+        if v is not None and now - v.shown_at >= v.answer_s:
             self._end(v, "deny", "ttl", now, advance=False)
         if self.link == "live" and not self._fresh(now):
             if self._move_in_flight() and not self._stale_hold_sent:
@@ -630,9 +636,11 @@ class AgentHost:
             slot = SLOT_PROMPT
             if req["robot"]:
                 slot = SLOT_ROBOT  # robot proposals live in card slot 5
-                ttl_code = 2 if abs(req["ttl_s"] - 15) <= abs(req["ttl_s"] - 60) else 3
+                ttl_code = send.card_prompt_ttl(req["ttl_s"])[0]
                 frames = card_frames(SLOT_ROBOT, [req["title"]] + rows, ttl_code, self.kinds)
         p.prompt_id, p.shown_at, p.mode, p.slot = pid, now, mode, slot
+        # Answers count only while the prompt is still drawn on the glasses.
+        p.answer_s = send.prompt_answer_s(mode, req["ttl_s"])
         self.recent_ids[pid] = (p.nonce, now + req["ttl_s"] + ID_REUSE_GRACE_S)
         self.visible = p
         self._note_robot_session(was, now)
@@ -708,8 +716,8 @@ class AgentHost:
                 if self._move_in_flight():
                     holds.append(HOLD_REASONS.get(gesture, "glasses_hold"))
                 else:
-                    self._send(card_frames(SLOT_ROBOT, ["SIM HOLD", "NO MOVE IN FLIGHT",
-                                                        "nothing sent"], 1, self.kinds))
+                    self._robot_card(["SIM HOLD", "NO MOVE IN FLIGHT", "nothing sent"], 1,
+                                     defer=False)
             return holds  # a HOLD never answers a prompt, and it beats approval
         if v is not None and shown_at is not None and res.approvals:
             # detect() already counts only nods that start 1 s after shown_at.
@@ -733,8 +741,7 @@ class AgentHost:
                 if err is not None:
                     log.warning("HOLD not confirmed (%s): %s", reason, err)
                     self._send(alert_frames("HOLD NOT SENT", 3, self.kinds))
-                    self._send(card_frames(SLOT_ROBOT, ["SIM HOLD", "NOT SENT", err[:LINE_MAX],
-                                                        "not an E-stop"], 0, self.kinds))
+                    self._robot_card(["SIM HOLD", "NOT SENT", err[:LINE_MAX], "not an E-stop"], 0)
                     continue
                 self._send(alert_frames("HOLD SENT", 3, self.kinds))
                 if isinstance(resp, dict) and resp.get("hold_latched") is True:
@@ -742,7 +749,23 @@ class AgentHost:
                     rows = ["SIM HOLD", "CONFIRMED BY GATE", "software hold,", "not an E-stop"]
                 else:
                     rows = ["SIM HOLD", "NOT CONFIRMED", "check the gate", "not an E-stop"]
-                self._send(card_frames(SLOT_ROBOT, rows, 0, self.kinds))
+                self._robot_card(rows, 0)
+
+    def _robot_card(self, rows, ttl_code, defer=True):
+        """Draws a card in slot 5 without covering a prompt that is drawn there.
+
+        In the Card fallback a robot prompt lives in slot 5 and can still be
+        answered, so a notice must not replace it. Then the notice goes out
+        as an Alert overlay (the prompt stays in its slot underneath), and,
+        with `defer`, the card itself waits until the prompt ends.
+        """
+        v = self.visible
+        if v is not None and v.mode == "card4" and v.slot == SLOT_ROBOT:
+            self._send(alert_frames(" ".join(r for r in rows[:2] if r), 1, self.kinds))
+            if defer:
+                self.notes.append(card_frames(SLOT_ROBOT, rows, ttl_code, self.kinds))
+            return
+        self._send(card_frames(SLOT_ROBOT, rows, ttl_code, self.kinds))
 
 
 # ----- HTTP ---------------------------------------------------------------------

@@ -493,6 +493,82 @@ class Modes(unittest.TestCase):
         self.assertEqual(send.decode_prompt(r.out.frames[-1])["lines"][2], "SIM no hardware")
 
 
+class DrawnWhileAnswerable(unittest.TestCase):
+    """An answer counts only while the prompt is still drawn on the glasses."""
+
+    def card_ttl_s(self, frame):
+        return {0: None, 1: 6, 2: 15, 3: 60}[(frame[3] >> 3) & 0x03]
+
+    def test_card_fallback_ttl_covers_the_answer_window(self):
+        for ttl, card_s, answer_s in ((15, 15, 15), (30, 60, 30), (60, 60, 60), (120, 60, 60)):
+            for req in (pager_req(ttl=ttl), robot_req(ttl=ttl)):
+                with self.subTest(ttl=ttl, robot=req["robot"]):
+                    r = Rig()
+                    p = r.host.submit(req)
+                    f = r.out.frames[-1]
+                    self.assertEqual(f[:2], bytes([6, 5 if req["robot"] else 4]))
+                    self.assertEqual(self.card_ttl_s(f), card_s)
+                    self.assertEqual(p.answer_s, answer_s)
+                    self.assertGreaterEqual(card_s, p.answer_s)
+                    r.idle(answer_s - 0.2)
+                    self.assertFalse(p.done)
+                    r.idle(0.4)
+                    self.assertEqual((p.result["decision"], p.result["reason"]), ("deny", "ttl"))
+
+    def test_nods_after_the_card_would_have_expired_do_not_approve(self):
+        # A 120 s prompt in the Card fallback ends with its 60 s card.
+        r = Rig()
+        p = r.host.submit(pager_req(ttl=120))
+        r.idle(60.5)
+        r.nod()
+        r.idle(0.3)
+        r.nod()
+        self.assertEqual((p.result["decision"], p.result["reason"]), ("deny", "ttl"))
+
+    def test_note_fallback_ends_with_the_note(self):
+        r = Rig(kinds=[1, 2, 3, 4])
+        p = r.host.submit(pager_req(ttl=30))
+        r.idle(20.2)
+        self.assertEqual((p.result["decision"], p.result["reason"]), ("deny", "ttl"))
+
+    def test_kind8_keeps_the_prompt_ttl(self):
+        r = Rig(kinds=KINDS_06)
+        p = r.host.submit(pager_req(ttl=120))
+        r.idle(100.0)
+        self.assertFalse(p.done)
+
+    def test_hold_notices_never_replace_a_robot_prompt_card(self):
+        r = Rig()
+        p = r.host.submit(robot_req())
+        r.idle(1.2)
+        n = len(r.out.frames)
+        r.double_shake()                       # no move in flight
+        r.host.set_robot_state("executing")    # a move from an earlier plan
+        r.idle(2.5)
+        r.double_shake()                       # HOLD goes out, result card waits
+        self.assertEqual(len(r.sink.calls), 1)
+        slot5 = [f for f in r.out.frames[n:] if f[:2] == bytes([6, 5])]
+        self.assertEqual(slot5, [], "nothing drew over the robot prompt in slot 5")
+        self.assertIn("SIM HOLD NO MOVE IN FLIGHT", r.out.texts(5))
+        self.assertIs(r.host.visible, p)
+        r.event(f"DENY {p.prompt_id} 9")
+        # The prompt is cleared, then the deferred HOLD result card is drawn.
+        tail = r.out.frames[-2:]
+        self.assertEqual(tail[0], bytes([6, 5, 0x80, 0x04]))
+        self.assertEqual(tail[1][4:].decode(), "SIM HOLD\nCONFIRMED BY GATE\nsoftware hold,\nnot an E-stop")
+
+    def test_one_nod_on_sensors_and_events_does_not_approve(self):
+        r = Rig(kinds=KINDS_06)
+        p = r.host.submit(pager_req())
+        r.idle(1.5)
+        r.nod()
+        r.event(f"APPROVE {p.prompt_id} 0 nod", kind=3)
+        r.idle(0.5)
+        self.assertFalse(p.done, p.result)
+        r.event(f"APPROVE {p.prompt_id} 1 tap")
+        self.assertEqual((p.result["decision"], p.result["gesture"]), ("allow", "nod+tap"))
+
+
 class Reconnect(unittest.TestCase):
     def test_link_loss_and_reconnect(self):
         r = Rig(kinds=KINDS_06)
@@ -506,7 +582,8 @@ class Reconnect(unittest.TestCase):
         n = len(r.out.frames)
         r.host.on_link("live", "sim")
         r.host.on_about({"kinds": KINDS_06})
-        self.assertEqual(r.out.frames[n:n + 2], [bytes([8, 0, 0x80, 0x02]), bytes([6, 4, 0x80, 0x04])])
+        self.assertEqual(r.out.frames[n:n + 3], [bytes([8, 0, 0x80, 0x02]), bytes([6, 4, 0x80, 0x04]),
+                                                 bytes([6, 5, 0x80, 0x04])])
         r.idle(1.0)
         d = r.host.submit(pager_req("ddd444"))
         self.assertEqual(d.prompt_id, 1)  # counter reset on reconnect
@@ -542,7 +619,8 @@ class Hold(unittest.TestCase):
         r.idle(1.2)
         r.double_shake()
         self.assertEqual(r.sink.calls, [])
-        self.assertIn("SIM HOLD\nNO MOVE IN FLIGHT\nnothing sent", r.out.texts(6))
+        # The robot prompt holds slot 5, so the notice is an Alert, not a card.
+        self.assertIn("SIM HOLD NO MOVE IN FLIGHT", r.out.texts(5))
         self.assertFalse(p.done)
 
     def test_double_shake_during_move_sends_hold_before_alert(self):
