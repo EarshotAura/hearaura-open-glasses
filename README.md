@@ -33,6 +33,9 @@ recipe merged here shows up there.
 | [One-eye glasses with the ready-made strip](recipes/one-eye-flex/recipe.json) | The homemade one-eye screen, with the bought strip listening | designed, not yet built |
 | [Homemade microphone strip](recipes/homemade-strip/recipe.json) | The strip, made from four microphones on a ruler; no soldering | designed, not yet built |
 | [One-eye glasses with a microphone strip](recipes/one-eye-strip/recipe.json) | All homemade: the one-eye screen plus the row of microphones | designed, not yet built |
+| [Single-color XR glasses (Slim Daily)](recipes/single-color-xr-slim/recipe.json) | Lightweight camera-free DigiKey monochrome green XR frame (0.91" OLED, BNO085, stereo mics, temple tap) | designed |
+| [Single-color XR glasses (Studio Balanced)](recipes/single-color-xr-studio/recipe.json) | Balanced DigiKey monochrome green XR build (1.12" 128x128 OLED, Sense camera, ICS-43434 pair, haptics, fuel gauge) | designed |
+| [Single-color XR glasses (Higher-End Pro 360)](recipes/single-color-xr-pro/recipe.json) | Flagship DigiKey monochrome green XR rig (1.12" 128x128 OLED, Sense camera, 4x ICS-43434 360-deg DOA, haptics, fuel gauge, tap) | designed |
 
 "Designed" means written down and not yet built by anyone. If you build
 one, tell us: that is the most useful thing you can add.
@@ -46,6 +49,8 @@ one, tell us: that is the most useful thing you can add.
 | `firmware/` | The program for a Seeed XIAO ESP32-S3 (Sense), a PlatformIO project |
 | `docs/PROTOCOL.md` | The Bluetooth link between the glasses and HearAura |
 | `docs/DESIGN-NOTES.md` | Why the parts were chosen, wiring, and what "3D" honestly means |
+| `docs/PINOUTS.md` | Master XIAO ESP32-S3 pinout, zero-conflict I2C address map, stereo/quad I2S mic straps, safe LiPo power tree, touch & haptics |
+| `docs/SINGLE-COLOR-XR-BUILD-GUIDES.md` | Tiered DigiKey single-color (`#5CFF9D`) XR glasses guides, display/optics variants, and copy-paste DigiKey Fast Add CSVs |
 | `tests/test_doa.c` | Runs the direction sums on simulated sound |
 | `hosts/` | Apps that can drive the glasses, and a small example for a laptop |
 | `scripts/check.py` | Checks every recipe and rebuilds `recipes/index.json` |

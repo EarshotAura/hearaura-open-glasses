@@ -1,0 +1,49 @@
+{
+ "id": "single-color-xr-slim",
+ "name": "Single-color XR glasses (Slim Daily)",
+ "summary": "Lightweight camera-free monochrome green (#5CFF9D) XR glasses with a narrow 0.91\" OLED brow-bar, BNO085 head tracking, stereo DOA mics, and capacitive temple tap.",
+ "status": "designed",
+ "by": "HearAura",
+ "soldering": "some",
+ "gives": [
+  "captions",
+  "see-through",
+  "head-direction",
+  "voice-direction"
+ ],
+ "parts": [
+  "xiao-plain",
+  "oled-091-slim",
+  "bno085",
+  "mics-sph0645-pair",
+  "touch-at42qt1010",
+  "lipo-400-protected",
+  "jst-ph-pigtail",
+  "slide-switch-eg1218",
+  "stemma-cables-kit",
+  "silicone-ribbon-30awg",
+  "green-filter-gel",
+  "lens",
+  "mirror",
+  "beam-splitter",
+  "frames"
+ ],
+ "optional": [
+  "oled-066-micro",
+  "fuel-gauge-max17048",
+  "haptic-drv2605l",
+  "haptic-motor"
+ ],
+ "lessons": [
+  "parts",
+  "wake",
+  "screen",
+  "cord",
+  "float",
+  "look",
+  "ears",
+  "wear"
+ ],
+ "notes": "Lightest wearable single-color DigiKey build (~$84 electronics + ~$35 optics). Uses XIAO ESP32-S3 without camera for 4 to 5 hr battery life and zero camera weight/heat. See docs/PINOUTS.md and docs/SINGLE-COLOR-XR-BUILD-GUIDES.md.",
+ "builds": []
+}
