@@ -139,6 +139,79 @@ The approved-plan map in robot-gate 0.7.3 never expires and is not
 one-shot, so the plugin dry-runs right before the card and executes only
 inside that prompt's TTL.
 
+## End-to-end demo (W7)
+
+`demo.sh` runs the whole draft 0.6 path on this machine, with no browser and
+no glasses:
+
+```bash
+sh hosts/agent-host/demo.sh --out e2e-run.txt
+```
+
+It starts `hosts/sim/bridge.py --sim` on a free port, a scripted wearer that
+posts head pose at 25 Hz and pager events to the bridge's `POST /input` (as
+the simulator page does), a recorder on the bridge's `GET /events`, and
+`agent_host.py --robot` on 127.0.0.1:8773. The Claude Code side is the real
+hook scripts in `hosts/claude-pager/`, fed the JSON a hook event carries. No
+Claude session runs, and no command named in a hook event is executed.
+`tests/live_claude_pager.py` is the separate, by-hand check with a real
+`claude -p`.
+
+| Step | What happens | Expected |
+|---|---|---|
+| 0 | `GET /v1/health` and `GET /v1/bob/status` on the real gate | mode sim, L0_OBSERVE, not hardware eligible, nothing latched. If this fails nothing else starts |
+| 1 | short Bash PermissionRequest, wearer nods then taps | hook prints the exact allow |
+| 2 | short Bash PermissionRequest, wearer sends DENY | hook prints deny, "Denied on the glasses." |
+| 3 | 55-character Bash PermissionRequest | SEE SCREEN card, hook prints nothing, terminal decides |
+| 4 | `curl ... :8785/v1/arm` | PreToolUse guard and PermissionRequest pager both deny; nothing drawn |
+| 5 | a real failing `python3 -m unittest` run, then PostToolUseFailure | TEST FAIL alert with `Exit code 1` |
+| 6 | SIM move on the real gate: dry-run, card, nod and tap, `plan/execute` | approved, executed, mode sim after, `last_move.executed_on_hardware` false, gate still L0 |
+| 7 | double shake while a move is in flight | HOLD SENT, HOLD CONFIRMED, the held move refused. **Stub gate** |
+
+Then node decodes every recorded frame with `hosts/sim/protocol.js`
+(`demo_frames.mjs`) and runs `check_sim.mjs`. The script exits 0 only when
+all three parts pass.
+
+**How the real gate is protected.** agent-host's `--gate` never points at
+robot-gate directly. It points at `GateRelay` (`demo_gates.py`), which
+forwards only health, bob/status, plan/dry-run and plan/execute, drops every
+auth and token header, and refuses `POST /v1/hold` with 403 unless it was
+built for the HOLD step. So even a dropped simulated link during the step 6
+move cannot latch a HOLD on the real gate. The demo also fails if the relay
+saw any refused request. `tests/test_demo_gates.py` covers the relay.
+
+**HOLD.** Step 7 uses `StubGate` by default. The relay holds the execute for
+6 s so the move is in flight while the wearer shakes; robot-gate's own
+`plan/execute` returns in milliseconds.
+
+```bash
+sh hosts/agent-host/demo.sh --with-real-hold   # Craig only
+```
+
+sends the step 7 HOLD to the real gate instead. It asks you to type `HOLD`
+first. The gate then stays latched and refuses every move until Craig
+releases it at the commission tier; the script prints that and never
+releases a HOLD itself.
+
+What the run does and does not show:
+
+- `plan/execute` on robot-gate 0.7.3 is a bounds check plus an audit record
+  per step. It moves nothing, not even the sim pose, so `last_move` does not
+  change. The execute reply has no `mode` or `executed_on_hardware`; the demo
+  reads both from GETs made right after the call.
+- The gate keeps every approved plan hash in memory until it restarts, so
+  the demo plan stays executable by any loopback caller until then.
+- The real gate in step 6 is in mode sim. Its audit log gains the dry-run
+  and execute records.
+- Hook output was checked as Claude Code would read it, not inside an
+  interactive session. Whether the terminal dialog races a running hook is
+  still unverified; every card says `TERMINAL ALSO LIVE`.
+- The visual check of the simulator is Craig's, in a desktop browser over
+  `ssh -L`. Headless Chromium on the Pi hangs on network fetches.
+
+HOLD is a software request with no PL or SIL credit. It is not an emergency
+stop and never replaces the hardwired one.
+
 ## Tests
 
 `tests/test_agent_host.py` (stdlib `unittest`, run by `sh tests/run_all.sh`)
@@ -160,3 +233,8 @@ token, never names a forbidden route or flag, and never reads the
 environment or a file. Each test also checks that the stub saw only
 allowlisted routes, no auth or token header and no field outside the plan
 schema.
+
+`tests/test_demo_gates.py` runs the demo relay against a stub gate: HOLD and
+admin routes refused and never forwarded without `allow_hold`, plan routes
+forwarded, auth and token headers dropped, and a HOLD sent before a held
+execute so the stub refuses that execute.
