@@ -687,6 +687,70 @@
      "search": true
     }
    ]
+  },
+  "oled-127-rgb-ssd1351": {
+   "name": "Adafruit 1.27\" 128x96 16-Bit Full-Color RGB OLED (SSD1351, SPI)",
+   "what": "Self-emissive 65K-color OLED with true #000000 black pixels (no backlight glow) for per-speaker color-coded spatial captions (DigiKey 1528-1198-ND).",
+   "price": 30,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "1528-1198-ND",
+     "mpn": "1673",
+     "url": "https://www.digikey.com/en/products/filter?keywords=1528-1198-ND",
+     "price": 29.95,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "oled-096-rgb-ssd1331": {
+   "name": "Adafruit 0.96\" 96x64 16-Bit Full-Color RGB OLED (SSD1331, SPI)",
+   "what": "Compact self-emissive full-color OLED for slimmer multi-color eyewear pods (DigiKey 1528-684-ND).",
+   "price": 30,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "1528-684-ND",
+     "mpn": "684",
+     "url": "https://www.digikey.com/en/products/filter?keywords=1528-684-ND",
+     "price": 29.95,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "oled-150-rgb-ssd1351": {
+   "name": "Adafruit 1.5\" 128x128 16-Bit Full-Color RGB OLED (SSD1351, SPI)",
+   "what": "Large square self-emissive 65K-color OLED canvas for multi-speaker spatial caption cards (DigiKey 1528-1431-ND).",
+   "price": 40,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "1528-1431-ND",
+     "mpn": "1431",
+     "url": "https://www.digikey.com/en/products/filter?keywords=1528-1431-ND",
+     "price": 39.95,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
+  },
+  "gpio-aw9523": {
+   "name": "Adafruit AW9523 16-Channel I2C GPIO Expander (STEMMA QT)",
+   "what": "Adds 16 clean GPIOs over I2C (0x58) for SPI RGB OLED reset, temple touch, and extra buttons while keeping UART0 free (DigiKey 1528-4886-ND).",
+   "price": 5,
+   "buy": [
+    {
+     "shop": "DigiKey",
+     "part": "1528-4886-ND",
+     "mpn": "4886",
+     "url": "https://www.digikey.com/en/products/filter?keywords=1528-4886-ND",
+     "price": 4.95,
+     "stock": true,
+     "checked": "2026-12-10"
+    }
+   ]
   }
  },
  "recipes": [
@@ -785,6 +849,61 @@
    "works_with": [
     "HearAura on iPhone"
    ]
+  },
+  {
+   "id": "multi-color-xr-rgb",
+   "name": "Multi-color RGB OLED XR glasses (16-Bit Color HUD)",
+   "summary": "Full-color self-emissive 1.27\" 128x96 RGB OLED XR glasses (true #000000 black background, zero LCD backlight box) for per-speaker color-coded spatial captions, BNO085 head tracking, stereo ICS-43434 DOA mics, haptics, temple tap, and BLE fuel gauge.",
+   "status": "designed",
+   "by": "HearAura",
+   "soldering": "some",
+   "gives": [
+    "captions",
+    "see-through",
+    "head-direction",
+    "voice-direction",
+    "distance"
+   ],
+   "parts": [
+    "xiao-sense",
+    "oled-127-rgb-ssd1351",
+    "bno085",
+    "mics-ics43434-pair",
+    "touch-at42qt1010",
+    "haptic-drv2605l",
+    "haptic-motor",
+    "gpio-aw9523",
+    "lipo-400-protected",
+    "fuel-gauge-max17048",
+    "jst-ph-pigtail",
+    "jst-ph-breakout",
+    "slide-switch-eg1218",
+    "stemma-cables-kit",
+    "silicone-ribbon-30awg",
+    "optics-lab-edmund",
+    "mirror",
+    "frames"
+   ],
+   "optional": [
+    "xiao-plain",
+    "oled-096-rgb-ssd1331",
+    "oled-150-rgb-ssd1351",
+    "lens",
+    "beam-splitter"
+   ],
+   "lessons": [
+    "parts",
+    "wake",
+    "screen",
+    "cord",
+    "float",
+    "look",
+    "ears",
+    "eye",
+    "wear"
+   ],
+   "notes": "Full-color self-emissive RGB OLED build ($127.54 live DigiKey list https://www.digikey.com/en/mylists/list/674ZDVLP1D with standard xiao-plain, or ~$137.43 with xiao-sense). Uses 20 MHz SPI (D8 SCK, D10 MOSI, D9 CS, D3 DC, AW9523 P0 RST) so it pairs with stereo 2x ICS-43434 mics (D0/D1/D2). Do NOT use a green filter gel; pair with an achromatic doublet lens to prevent RGB color fringing. See docs/PINOUTS.md Section 7 and docs/SINGLE-COLOR-XR-BUILD-GUIDES.md.",
+   "builds": []
   },
   {
    "id": "one-eye",

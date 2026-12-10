@@ -1,0 +1,55 @@
+{
+ "id": "multi-color-xr-rgb",
+ "name": "Multi-color RGB OLED XR glasses (16-Bit Color HUD)",
+ "summary": "Full-color self-emissive 1.27\" 128x96 RGB OLED XR glasses (true #000000 black background, zero LCD backlight box) for per-speaker color-coded spatial captions, BNO085 head tracking, stereo ICS-43434 DOA mics, haptics, temple tap, and BLE fuel gauge.",
+ "status": "designed",
+ "by": "HearAura",
+ "soldering": "some",
+ "gives": [
+  "captions",
+  "see-through",
+  "head-direction",
+  "voice-direction",
+  "distance"
+ ],
+ "parts": [
+  "xiao-sense",
+  "oled-127-rgb-ssd1351",
+  "bno085",
+  "mics-ics43434-pair",
+  "touch-at42qt1010",
+  "haptic-drv2605l",
+  "haptic-motor",
+  "gpio-aw9523",
+  "lipo-400-protected",
+  "fuel-gauge-max17048",
+  "jst-ph-pigtail",
+  "jst-ph-breakout",
+  "slide-switch-eg1218",
+  "stemma-cables-kit",
+  "silicone-ribbon-30awg",
+  "optics-lab-edmund",
+  "mirror",
+  "frames"
+ ],
+ "optional": [
+  "xiao-plain",
+  "oled-096-rgb-ssd1331",
+  "oled-150-rgb-ssd1351",
+  "lens",
+  "beam-splitter"
+ ],
+ "lessons": [
+  "parts",
+  "wake",
+  "screen",
+  "cord",
+  "float",
+  "look",
+  "ears",
+  "eye",
+  "wear"
+ ],
+ "notes": "Full-color self-emissive RGB OLED build ($127.54 live DigiKey list https://www.digikey.com/en/mylists/list/674ZDVLP1D with standard xiao-plain, or ~$137.43 with xiao-sense). Uses 20 MHz SPI (D8 SCK, D10 MOSI, D9 CS, D3 DC, AW9523 P0 RST) so it pairs with stereo 2x ICS-43434 mics (D0/D1/D2). Do NOT use a green filter gel; pair with an achromatic doublet lens to prevent RGB color fringing. See docs/PINOUTS.md Section 7 and docs/SINGLE-COLOR-XR-BUILD-GUIDES.md.",
+ "builds": []
+}

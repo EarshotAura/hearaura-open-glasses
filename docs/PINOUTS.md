@@ -131,3 +131,30 @@ Applies identically to **Adafruit ICS-43434** (`1528-6049-ND`, recommended `65 d
   2. Put the **AR-coated face** of the 50/50 beam splitter away from the eye / mirror reflection path to suppress double text.
   3. Lay the **Lee #124 / #139 green gel** flat on the OLED glass to eliminate chromatic aberration and match HearAura's `#5CFF9D` optical waveguide palette.
   4. Enable horizontal display flip in firmware (`oled.setFlipMode(1)` or mirrored U8g2 rotation) so reflected text reads left-to-right.
+
+---
+
+## 7. Multi-Color RGB OLED Variant (SPI `SSD1351` / `SSD1331` Pinout)
+
+For the **Multi-Color RGB OLED XR Glasses** (`recipes/multi-color-xr-rgb/recipe.json`) using a self-emissive 16-bit full-color OLED (`1528-1198-ND` 1.27" `128x96`, `1528-684-ND` 0.96" `96x64`, or `1528-1431-ND` 1.5" `128x128`):
+
+- **Why Self-Emissive RGB OLED (Never IPS TFT LCD):** Black `#000000` pixels turn completely off, so colored speaker captions (`#70B5FF` Sky, `#4ADE80` Mint, `#FBBF24` Amber, `#C084FC` Iris) float cleanly over the real world with zero gray backlight rectangle.
+- **No Green Gel + Use an Achromatic Doublet:** Remove the green gel filter and pair with an **achromatic doublet collimator** (`f = 25 to 50 mm`) so red, green, and blue focus in the same plane with zero color fringing.
+
+### XIAO ESP32-S3 Pinout for Multi-Color SPI RGB OLED + Stereo ICS-43434 + AW9523
+
+| XIAO Pin | GPIO | Connected Signal | Notes |
+|---|---|---|---|
+| `D0` | `GPIO1` | Stereo I2S `BCLK` | Both `ICS-43434` mics (Left + Right temples) |
+| `D1` | `GPIO2` | Stereo I2S `LRCLK` | Both `ICS-43434` mics |
+| `D2` | `GPIO3` | Stereo I2S `DOUT` | Front-Left (`SEL -> GND`) + Front-Right (`SEL -> 3V3`) |
+| `D3` | `GPIO4` | `OLED_DC` | Data/Command pin on `SSD1351` / `SSD1331` |
+| `D4` / `D5` | `GPIO5` / `GPIO6` | I2C STEMMA QT (`SDA` / `SCL`) | `BNO085 (0x4A)` -> `DRV2605L (0x5A)` -> `MAX17048 (0x36)` -> `AW9523 (0x58)` (zero conflicts!) |
+| `D6` / `D7` | `GPIO43` / `GPIO44` | UART0 `TX` / `RX` | Kept completely free for USB/serial debug |
+| `D8` | `GPIO7` | `SPI_SCK` (`CL` / `SCLK`) | 20 MHz hardware SPI clock to RGB OLED |
+| `D9` | `GPIO8` | `OLED_CS` (`OC`) | Chip Select for RGB OLED |
+| `D10` | `GPIO9` | `SPI_MOSI` (`SI` / `DIN`) | 20 MHz hardware SPI data to RGB OLED *(do not fit a microSD card)* |
+| `AW9523 P0` | I2C `0x58` | `OLED_RST` (`R`) | Clean hardware reset for `SSD1351` / `SSD1331` |
+| `AW9523 P1` | I2C `0x58` | `AT42QT1010 OUT` | Capacitive temple tap (with 14 spare GPIOs remaining on `AW9523`) |
+| `3V3` / `GND` | Power | `OLED 3Vo/VIN` + `GND` | Tie OLED `VIN` to `3V3` (`SSD1351`/`SSD1331` breakouts include onboard boost regulator for OLED panel voltage) |
+

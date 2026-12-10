@@ -118,3 +118,39 @@ See [`PINOUTS.md`](PINOUTS.md) for the exact zero-conflict XIAO ESP32-S3 pinout,
 1,1528-2692-ND
 ```
 *(Optional: add `1,1528-1220-ND` (`$17.50`) if you also want the plug-and-play `0.96"` `128x64` SSD1306 display alongside the `1.12"` `128x128` SH1107.)*
+
+---
+
+## 5. Multi-Color RGB OLED XR Glasses Variant (`recipes/multi-color-xr-rgb/recipe.json`)
+
+For per-speaker color-coded spatial captions (`#70B5FF`, `#4ADE80`, `#FBBF24`, `#C084FC`) and color-coded alert banners with true `#000000` transparent black background (zero IPS LCD backlight glow):
+
+| Color OLED Variant | DigiKey Part # | Resolution | Driver | Price | Fit |
+|---|---|---|---|---:|---|
+| **1.27" Full-Color RGB OLED** *(Recommended)* | `1528-1198-ND` | `128 x 96` | `SSD1351` (SPI) | `$29.95` | Best balance of 4 to 5 colored caption lines & eyewear tube size |
+| **0.96" Compact RGB OLED** | `1528-684-ND` | `96 x 64` | `SSD1331` (SPI) | `$29.95` | Slimmest multi-color optical housing |
+| **1.50" Large Square RGB OLED** | `1528-1431-ND` | `128 x 128` | `SSD1351` (SPI) | `$39.95` | Largest multi-speaker spatial card canvas |
+
+### Multi-Color RGB OLED DigiKey Fast Add CSV (`$127.54` live DigiKey total w/ standard XIAO ESP32S3, or `~$137.43` w/ XIAO Sense)
+*(Saved DigiKey List: https://www.digikey.com/en/mylists/list/674ZDVLP1D. Adds `1528-4886-ND` AW9523 I2C GPIO expander for clean `OLED_RST` + temple touch while keeping `D6/D7` UART0 free; uses stereo `2x 1528-6049-ND` ICS-43434 mics since `D8/D9/D10` drive 20 MHz SPI. See [`PINOUTS.md`](PINOUTS.md#7-multi-color-rgb-oled-variant-spi-ssd1351--ssd1331-pinout).)*
+
+```csv
+1,1597-113991114-ND
+1,1528-1198-ND
+1,1528-4754-ND
+2,1528-6049-ND
+1,1528-4886-ND
+1,1528-1782-ND
+1,1528-1346-ND
+1,1528-1177-ND
+1,1528-2731-ND
+1,1528-5580-ND
+1,1528-261-ND
+1,1528-1862-ND
+2,1528-4399-ND
+2,1528-4210-ND
+1,1528-4209-ND
+1,1528-2692-ND
+```
+*(Swap Line 1 to `1,1597-113991115-ND` if you want the XIAO ESP32S3 Sense camera; swap Line 2 to `1,1528-684-ND` for compact `0.96"` or `1,1528-1431-ND` for `1.5"`.)*
+
