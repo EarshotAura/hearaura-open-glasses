@@ -40,8 +40,14 @@ What the settings do:
 ```bash
 python3 ~/projects/hearaura-open-glasses/hosts/sim/bridge.py --sim
 # open the printed http://127.0.0.1:8765/#t=<token> URL in your desktop browser
-python3 ~/projects/hearaura-open-glasses/hosts/agent-host/agent_host.py
+python3 ~/projects/hearaura-open-glasses/hosts/agent-host/agent_host.py \
+  --decision-log ~/projects/pager-test/decisions.jsonl
 ```
+
+The decision log records who answered each prompt and how, so you can tell
+a glasses approval from a terminal one afterwards. Keep the simulator tab in
+front: a background tab may stop sending sensors, and then every request
+goes to the terminal.
 
 On the Pi, open the bridge page from your desktop over
 `ssh -L 8765:127.0.0.1:8765`. In the Agent Input panel, Nod then Tap
@@ -52,15 +58,19 @@ out (that denies) or answer at the terminal.
 
 ```bash
 cd ~/projects/pager-test
-claude --setting-sources project
+claude --setting-sources project --permission-mode manual
 ```
 
-`--setting-sources project` is needed for now. The enabled graft-robotics
-plugin (0.6.3) has a PreToolUse hook that answers `allow` for every Bash,
-Write and Edit call it does not flag, so the permission prompt, and with it
-the pager, never fires. The flag leaves user settings and that plugin out of
-this one session. Disabling the plugin for this project instead is your
-call; it has not been tested.
+The pager only sees requests that reach a permission prompt.
+
+- `--permission-mode manual` matters most. In auto mode Claude Code
+  approves commands it judges safe (a `touch`, for example) without asking,
+  so nothing reaches the glasses. Shift+Tab in a running session also
+  changes the mode.
+- `--setting-sources project` keeps your user settings (allow rules, other
+  plugins' hooks) out of this one session. graft-robotics plugin 0.6.4 and
+  older answered `allow` for every Bash, Write and Edit call it did not
+  flag, which also kept the prompt away; 0.6.5 passes those calls through.
 
 The first interactive start in a new folder asks you to trust it.
 

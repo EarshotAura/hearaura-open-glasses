@@ -94,6 +94,35 @@ HOLD_REASONS = {
 }
 
 log = logging.getLogger("agent-host")
+# One JSON line per finished prompt. main() gives it a file with --decision-log;
+# this module never opens files itself (tests/test_robot.py checks that).
+decisions = logging.getLogger("agent-host.decisions")
+decisions.propagate = False
+
+# How each way a prompt ends reads in the decision log.
+OUTCOMES = {
+    "approved": "APPROVED on the glasses",
+    "denied": "DENIED on the glasses",
+    "ttl": "timed out on the glasses (denied)",
+    "cancelled": "caller left: answered at the terminal, or the hook was stopped",
+    "stale_sensors": "glasses stopped sending sensors (denied)",
+    "link_lost": "glasses link dropped (denied)",
+    "host_error": "agent-host error (denied)",
+    "not_live": "glasses not live: left to the terminal",
+}
+
+
+def decision_line(result, source, title, first_line):
+    """One human-readable log line for a finished prompt."""
+    outcome = OUTCOMES.get(result["reason"], result["reason"])
+    parts = [f"prompt {result['prompt_id'] or '-'} {outcome}"]
+    if result.get("gesture"):
+        parts.append(f"gesture={result['gesture']}")
+    if result.get("shown_ms") is not None:
+        parts.append(f"after {result['shown_ms'] / 1000:.1f} s")
+    parts.append(f"source={source}")
+    parts.append(f"card={title!r} {first_line!r}")
+    return " ".join(parts)
 
 
 class RequestError(Exception):
@@ -273,7 +302,7 @@ class AgentHost:
     """
 
     def __init__(self, output=None, hold_sink=None, clock=time.monotonic,
-                 thresholds=gestures.DEFAULT, max_queue=MAX_QUEUE):
+                 thresholds=gestures.DEFAULT, max_queue=MAX_QUEUE, wall_clock=time.time):
         self._lock = threading.RLock()
         self._cond = threading.Condition(self._lock)
         self.output = output if output is not None else (lambda frames: True)
@@ -304,6 +333,7 @@ class AgentHost:
         self.last_rejected = None
         self.holds_requested = []  # reasons, newest last
         self.history = collections.deque(maxlen=64)  # finished prompt results
+        self.wall_clock = wall_clock
 
     # ----- input from the bridge -------------------------------------------------
 
@@ -482,6 +512,8 @@ class AgentHost:
                 "gate": self.gate,
                 "paused": self.paused,
                 "rejected_events": self.rejected_events,
+                "recent_decisions": [{k: v for k, v in e.items() if k != "nonce"}
+                                     for e in list(self.history)[-10:]],
             }
 
     # ----- internals (call with the lock held) -----------------------------------
@@ -643,6 +675,8 @@ class AgentHost:
         p.answer_s = send.prompt_answer_s(mode, req["ttl_s"])
         self.recent_ids[pid] = (p.nonce, now + req["ttl_s"] + ID_REUSE_GRACE_S)
         self.visible = p
+        log.info("prompt %s shown (%s, slot %s, answer within %s s): %r %r", pid, mode, slot,
+                 p.answer_s, req["title"], req["lines"][0])
         self._note_robot_session(was, now)
         if not self._send(frames):
             # It may or may not be on the glasses: treat it as shown and deny.
@@ -688,7 +722,12 @@ class AgentHost:
             "gesture": gesture,
         }
         p.done = True
-        self.history.append(dict(p.result, source=p.req["source"]))
+        lines = p.req.get("lines") or [""]
+        entry = dict(p.result, source=p.req["source"], robot=bool(p.req.get("robot")),
+                     title=p.req.get("title"), line=lines[0], at=round(self.wall_clock(), 3))
+        self.history.append(entry)
+        log.info("%s", decision_line(p.result, p.req["source"], p.req.get("title"), lines[0]))
+        decisions.info("%s", json.dumps({k: v for k, v in entry.items() if k != "nonce"}))
         self._cond.notify_all()
 
     def _evaluate(self, now):
@@ -1004,6 +1043,8 @@ def build_parser():
                    help="load robot.py: POST /robot/plan and the HOLD sink (SIM only)")
     p.add_argument("--gate", default="http://127.0.0.1:8785",
                    help="robot-gate URL for --robot, loopback only (default %(default)s)")
+    p.add_argument("--decision-log", metavar="FILE",
+                   help="append one JSON line per finished prompt (who answered, how, how fast)")
     p.add_argument("-v", "--verbose", action="store_true")
     return p
 
@@ -1018,6 +1059,14 @@ def main(argv=None):
         sys.exit(str(exc))
     # The hold sink comes from robot.py, only with --robot. Without it a HOLD
     # shows HOLD NOT SENT on the glasses and nothing reaches any gate.
+    if args.decision_log:
+        try:
+            handler = logging.FileHandler(args.decision_log, encoding="utf-8")
+        except OSError as exc:
+            sys.exit(f"--decision-log: {exc}")
+        handler.setFormatter(logging.Formatter("%(message)s"))
+        decisions.addHandler(handler)
+        decisions.setLevel(logging.INFO)
     core = AgentHost(output=output)
     plugin = None
     if args.robot:
