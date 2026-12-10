@@ -50,6 +50,6 @@
   "ears",
   "wear"
  ],
- "notes": "CNC and cobot cell operator HUD (~$224.29 DigiKey electronics; +$30.00 with MLX90640 32x24 thermal camera upgrade). Clips non-invasively onto ANSI Z87.1 safety glasses without obstructing impact coverage. Shows live signed ROBOT.md trust tier, swept-path previews, and thermal hotspot readouts at 0 PL/SIL; never defeat machine door interlocks, light curtains, or hardwired ISO 13850 E-stops. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+ "notes": "CNC and cobot cell operator HUD ($224.29 live DigiKey list https://www.digikey.com/en/mylists/list/K4GVNIOTC6; +$30.00 with MLX90640 32x24 thermal camera upgrade). Clips non-invasively onto ANSI Z87.1 safety glasses without obstructing impact coverage. Shows live signed ROBOT.md trust tier, swept-path previews, and thermal hotspot readouts at 0 PL/SIL; never defeat machine door interlocks, light curtains, or hardwired ISO 13850 E-stops. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
  "builds": []
 }

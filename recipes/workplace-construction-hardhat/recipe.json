@@ -52,6 +52,6 @@
   "ears",
   "wear"
  ],
- "notes": "Construction job-site hard-hat visor (~$230.24 DigiKey electronics). Mount exclusively via non-invasive external brim/accessory-slot clips (NEVER drill, heat, or apply solvents to an ANSI Z89.1 / EN 397 hard-hat shell). All HUD alerts, LoRa robot links, gas indicators, and ADXL375 impact-triggered software_hold broadcasts carry 0 PL/SIL and never replace certified PPE, site spotters, or hardwired ISO 13850 E-stops. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+ "notes": "Construction job-site hard-hat visor ($230.24 live DigiKey list https://www.digikey.com/en/mylists/list/RDEDDX5PBI). Mount exclusively via non-invasive external brim/accessory-slot clips (NEVER drill, heat, or apply solvents to an ANSI Z89.1 / EN 397 hard-hat shell). All HUD alerts, LoRa robot links, gas indicators, and ADXL375 impact-triggered software_hold broadcasts carry 0 PL/SIL and never replace certified PPE, site spotters, or hardwired ISO 13850 E-stops. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
  "builds": []
 }

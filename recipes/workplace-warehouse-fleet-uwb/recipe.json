@@ -50,6 +50,6 @@
   "eye",
   "wear"
  ],
- "notes": "Warehouse and AMR fleet coordinator visor (~$223.14 DigiKey electronics w/ XIAO Sense, or ~$213.14 w/ standard XIAO ESP32-S3). Pairs hands-free QR/pallet dispatch with live 8x8 depth clearance and UWB AMR bearing cues (0 PL/SIL visual awareness only; never replaces forklift/AMR hardware lidar safety scanners or ANSI/ITSDF B56.5 compliance). See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+ "notes": "Warehouse and AMR fleet coordinator visor ($223.03 live DigiKey list https://www.digikey.com/en/mylists/list/PM7HKJNK7O w/ XIAO Sense, or ~$213.14 w/ standard XIAO ESP32-S3). Pairs hands-free QR/pallet dispatch with live 8x8 depth clearance and UWB AMR bearing cues (0 PL/SIL visual awareness only; never replaces forklift/AMR hardware lidar safety scanners or ANSI/ITSDF B56.5 compliance). See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
  "builds": []
 }

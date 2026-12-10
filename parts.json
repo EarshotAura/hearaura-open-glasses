@@ -1216,7 +1216,7 @@
     "mpn": "4407",
     "url": "https://www.digikey.com/en/products/filter?keywords=1528-4407-ND",
     "price": 74.95,
-    "stock": true,
+    "stock": false,
     "checked": "2026-12-10"
    }
   ]
@@ -1264,7 +1264,7 @@
     "mpn": "SEN-18642",
     "url": "https://www.digikey.com/en/products/filter?keywords=1568-18642-ND",
     "price": 32.5,
-    "stock": true,
+    "stock": false,
     "checked": "2026-12-10"
    }
   ]
@@ -1328,7 +1328,7 @@
     "mpn": "6455",
     "url": "https://www.digikey.com/en/products/filter?keywords=1528-6455-ND",
     "price": 19.95,
-    "stock": true,
+    "stock": false,
     "checked": "2026-12-10"
    }
   ]

@@ -1217,7 +1217,7 @@
      "mpn": "4407",
      "url": "https://www.digikey.com/en/products/filter?keywords=1528-4407-ND",
      "price": 74.95,
-     "stock": true,
+     "stock": false,
      "checked": "2026-12-10"
     }
    ]
@@ -1265,7 +1265,7 @@
      "mpn": "SEN-18642",
      "url": "https://www.digikey.com/en/products/filter?keywords=1568-18642-ND",
      "price": 32.5,
-     "stock": true,
+     "stock": false,
      "checked": "2026-12-10"
     }
    ]
@@ -1329,7 +1329,7 @@
      "mpn": "6455",
      "url": "https://www.digikey.com/en/products/filter?keywords=1528-6455-ND",
      "price": 19.95,
-     "stock": true,
+     "stock": false,
      "checked": "2026-12-10"
     }
    ]
@@ -2141,7 +2141,7 @@
     "ears",
     "wear"
    ],
-   "notes": "CNC and cobot cell operator HUD (~$224.29 DigiKey electronics; +$30.00 with MLX90640 32x24 thermal camera upgrade). Clips non-invasively onto ANSI Z87.1 safety glasses without obstructing impact coverage. Shows live signed ROBOT.md trust tier, swept-path previews, and thermal hotspot readouts at 0 PL/SIL; never defeat machine door interlocks, light curtains, or hardwired ISO 13850 E-stops. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+   "notes": "CNC and cobot cell operator HUD ($224.29 live DigiKey list https://www.digikey.com/en/mylists/list/K4GVNIOTC6; +$30.00 with MLX90640 32x24 thermal camera upgrade). Clips non-invasively onto ANSI Z87.1 safety glasses without obstructing impact coverage. Shows live signed ROBOT.md trust tier, swept-path previews, and thermal hotspot readouts at 0 PL/SIL; never defeat machine door interlocks, light curtains, or hardwired ISO 13850 E-stops. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
    "builds": []
   },
   {
@@ -2198,7 +2198,7 @@
     "ears",
     "wear"
    ],
-   "notes": "Construction job-site hard-hat visor (~$230.24 DigiKey electronics). Mount exclusively via non-invasive external brim/accessory-slot clips (NEVER drill, heat, or apply solvents to an ANSI Z89.1 / EN 397 hard-hat shell). All HUD alerts, LoRa robot links, gas indicators, and ADXL375 impact-triggered software_hold broadcasts carry 0 PL/SIL and never replace certified PPE, site spotters, or hardwired ISO 13850 E-stops. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+   "notes": "Construction job-site hard-hat visor ($230.24 live DigiKey list https://www.digikey.com/en/mylists/list/RDEDDX5PBI). Mount exclusively via non-invasive external brim/accessory-slot clips (NEVER drill, heat, or apply solvents to an ANSI Z89.1 / EN 397 hard-hat shell). All HUD alerts, LoRa robot links, gas indicators, and ADXL375 impact-triggered software_hold broadcasts carry 0 PL/SIL and never replace certified PPE, site spotters, or hardwired ISO 13850 E-stops. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
    "builds": []
   },
   {
@@ -2255,7 +2255,7 @@
     "ears",
     "wear"
    ],
-   "notes": "Off-grid agricultural, forestry, and utility field-robotics helmet (~$228.24 DigiKey electronics; +$21.55 with SAM-M10Q quad-constellation GNSS upgrade). Point your helmet to geo-tag waypoints (BNO085 + PA1010D + VL53L1X) and beam confirmations or 0 PL/SIL software_hold commands over 915 MHz LoRa with zero cellular coverage; never replaces hardwired ISO 13850 / ISOBUS hardware stop systems or FAA Part 107 visual-line-of-sight pilot controls. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+   "notes": "Off-grid agricultural, forestry, and utility field-robotics helmet ($228.24 live DigiKey list https://www.digikey.com/en/mylists/list/21PE1MMMR0; +$21.55 with SAM-M10Q quad-constellation GNSS upgrade). Point your helmet to geo-tag waypoints (BNO085 + PA1010D + VL53L1X) and beam confirmations or 0 PL/SIL software_hold commands over 915 MHz LoRa with zero cellular coverage; never replaces hardwired ISO 13850 / ISOBUS hardware stop systems or FAA Part 107 visual-line-of-sight pilot controls. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
    "builds": []
   },
   {
@@ -2310,7 +2310,7 @@
     "ears",
     "wear"
    ],
-   "notes": "CRITICAL LIFE-SAFETY DISCLAIMER: Non-certified R&D and robotics training-demonstration visor ONLY (~$335.24 DigiKey electronics). NOT NFPA 1971, NFPA 1982, NIOSH SCBA, UL 913, or ATEX intrinsically safe. Standard LiPo batteries, 3D-printed housings, and hobby CO2/VOC/thermal sensors must NEVER enter live fires, IDLH smoke, or explosive atmospheres, and must never replace certified thermal imaging cameras (TICs), 4-gas meters, or PASS devices. All robot companion links remain 0 PL/SIL. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+   "notes": "CRITICAL LIFE-SAFETY DISCLAIMER: Non-certified R&D and robotics training-demonstration visor ONLY ($335.24 live DigiKey list https://www.digikey.com/en/mylists/list/6VY6EIXNKT). NOT NFPA 1971, NFPA 1982, NIOSH SCBA, UL 913, or ATEX intrinsically safe. Standard LiPo batteries, 3D-printed housings, and hobby CO2/VOC/thermal sensors must NEVER enter live fires, IDLH smoke, or explosive atmospheres, and must never replace certified thermal imaging cameras (TICs), 4-gas meters, or PASS devices. All robot companion links remain 0 PL/SIL. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
    "builds": []
   },
   {
@@ -2365,7 +2365,7 @@
     "eye",
     "wear"
    ],
-   "notes": "Warehouse and AMR fleet coordinator visor (~$223.14 DigiKey electronics w/ XIAO Sense, or ~$213.14 w/ standard XIAO ESP32-S3). Pairs hands-free QR/pallet dispatch with live 8x8 depth clearance and UWB AMR bearing cues (0 PL/SIL visual awareness only; never replaces forklift/AMR hardware lidar safety scanners or ANSI/ITSDF B56.5 compliance). See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+   "notes": "Warehouse and AMR fleet coordinator visor ($223.03 live DigiKey list https://www.digikey.com/en/mylists/list/PM7HKJNK7O w/ XIAO Sense, or ~$213.14 w/ standard XIAO ESP32-S3). Pairs hands-free QR/pallet dispatch with live 8x8 depth clearance and UWB AMR bearing cues (0 PL/SIL visual awareness only; never replaces forklift/AMR hardware lidar safety scanners or ANSI/ITSDF B56.5 compliance). See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
    "builds": []
   }
  ]

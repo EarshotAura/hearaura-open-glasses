@@ -52,6 +52,6 @@
   "ears",
   "wear"
  ],
- "notes": "Off-grid agricultural, forestry, and utility field-robotics helmet (~$228.24 DigiKey electronics; +$21.55 with SAM-M10Q quad-constellation GNSS upgrade). Point your helmet to geo-tag waypoints (BNO085 + PA1010D + VL53L1X) and beam confirmations or 0 PL/SIL software_hold commands over 915 MHz LoRa with zero cellular coverage; never replaces hardwired ISO 13850 / ISOBUS hardware stop systems or FAA Part 107 visual-line-of-sight pilot controls. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+ "notes": "Off-grid agricultural, forestry, and utility field-robotics helmet ($228.24 live DigiKey list https://www.digikey.com/en/mylists/list/21PE1MMMR0; +$21.55 with SAM-M10Q quad-constellation GNSS upgrade). Point your helmet to geo-tag waypoints (BNO085 + PA1010D + VL53L1X) and beam confirmations or 0 PL/SIL software_hold commands over 915 MHz LoRa with zero cellular coverage; never replaces hardwired ISO 13850 / ISOBUS hardware stop systems or FAA Part 107 visual-line-of-sight pilot controls. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
  "builds": []
 }

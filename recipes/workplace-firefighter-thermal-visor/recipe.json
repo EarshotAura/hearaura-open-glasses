@@ -50,6 +50,6 @@
   "ears",
   "wear"
  ],
- "notes": "CRITICAL LIFE-SAFETY DISCLAIMER: Non-certified R&D and robotics training-demonstration visor ONLY (~$335.24 DigiKey electronics). NOT NFPA 1971, NFPA 1982, NIOSH SCBA, UL 913, or ATEX intrinsically safe. Standard LiPo batteries, 3D-printed housings, and hobby CO2/VOC/thermal sensors must NEVER enter live fires, IDLH smoke, or explosive atmospheres, and must never replace certified thermal imaging cameras (TICs), 4-gas meters, or PASS devices. All robot companion links remain 0 PL/SIL. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
+ "notes": "CRITICAL LIFE-SAFETY DISCLAIMER: Non-certified R&D and robotics training-demonstration visor ONLY ($335.24 live DigiKey list https://www.digikey.com/en/mylists/list/6VY6EIXNKT). NOT NFPA 1971, NFPA 1982, NIOSH SCBA, UL 913, or ATEX intrinsically safe. Standard LiPo batteries, 3D-printed housings, and hobby CO2/VOC/thermal sensors must NEVER enter live fires, IDLH smoke, or explosive atmospheres, and must never replace certified thermal imaging cameras (TICs), 4-gas meters, or PASS devices. All robot companion links remain 0 PL/SIL. See docs/WORKPLACE-ROBOT-HELMET-BOMS.md and docs/PINOUTS.md Section 10.",
  "builds": []
 }

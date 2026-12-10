@@ -13,13 +13,14 @@ Every single sensor uses a verified **DigiKey** part number over solder-minimal 
 
 ## 1. Choose Your Workplace & Robot-Companion Variant
 
-| Variant | Recipe ID | DigiKey Electronics | Paired Robots (Graft Robotics Presets) | Wild Signature Capabilities |
-|---|---|---:|---|---|
-| **1. Construction Hard-Hat Spotter** | [`workplace-construction-hardhat`](../recipes/workplace-construction-hardhat/recipe.json) | `~$230.24` | Site rovers, robotic excavators, mobile cobots (`clearpath-husky`, `boston-spot`) | `4 m` laser ToF landmark dropping, `+/-200g` hard-hat impact/fall `software_hold`, diesel `NOx/VOC` air cue, `120k lux` sun auto-brightness, `915 MHz` LoRa site link, earmuff-piercing haptics |
-| **2. CNC & Cobot Tending-Cell HUD** | [`workplace-cnc-machinery-cobot`](../recipes/workplace-cnc-machinery-cobot/recipe.json) | `~$224.29` | CNC tending arms (`cnc-haas-vf2`, `cnc-tormach-1100mx`, `cnc-fanuc-robodrill`, `ur5e`, `ur10e`, `fanuc-crx10`) | Live `8x8` IR thermal spindle/billet hotspot readout (upgradeable to `32x24` `MLX90640`), coolant-mist/VOC index, signed `ROBOT.md` tier + swept-path HUD, glove-friendly `3.5 mm` pendant switch |
-| **3. Firefighter / Rescue Thermal Visor (Demo)** | [`workplace-firefighter-thermal-visor`](../recipes/workplace-firefighter-thermal-visor/recipe.json) | `~$335.24` | Scout quadrupeds & rescue UGVs (`unitree-go2`, `boston-spot`, `clearpath-husky`) | **Live `32x24` `MLX90640` false-color thermal heatmap overlay** on RGB OLED, photoacoustic `CO2`, VOC + barometric floor-altitude delta, `+/-200g` man-down LoRa beacon |
-| **4. Warehouse / AMR Fleet Visor** | [`workplace-warehouse-fleet-uwb`](../recipes/workplace-warehouse-fleet-uwb/recipe.json) | `~$223.14` *(Sense)* / `~$213.14` *(std)* | Logistics AMRs & bin cobots (`turtlebot4`, `clearpath-husky`, `ur10e`) | `8x8` 64-zone 3D ToF depth matrix, **Qorvo `DWM3000` UWB sub-10 cm AMR/forklift bearing**, hands-free QR/bin camera (`XIAO Sense`), spoken audio pick confirmations, 8-hr `1200 mAh` shift LiPo |
-| **5. Off-Grid Field / Ag Commander Helmet** | [`workplace-field-ag-lora-gnss`](../recipes/workplace-field-ag-lora-gnss/recipe.json) | `~$228.24` *(+`$21.55` M10Q)* | Field tractors, orchard rovers & inspection drones (`ag-isobus-tractor`, `ag-orchard-rover`, `ag-greenhouse-gantry`) | **GNSS GPS geofence HUD**, multi-km `915 MHz` LoRa link (zero cell needed), `4 m` laser geo-waypoint tagger (`BNO085 + GPS + ToF`), spray-drift weather/baro, `120k lux` daylight contrast |
+| Variant | Recipe ID | Live DigiKey Subtotal & List | Paired Robots (Graft Robotics Presets) | Wild Signature Capabilities |
+|---|---|---|---|---|
+| **1. Construction Hard-Hat Spotter** | [`workplace-construction-hardhat`](../recipes/workplace-construction-hardhat/recipe.json) | **`$230.24`** ([DigiKey List](https://www.digikey.com/en/mylists/list/RDEDDX5PBI)) | Site rovers, robotic excavators, mobile cobots (`clearpath-husky`, `boston-spot`) | `4 m` laser ToF landmark dropping, `+/-200g` hard-hat impact/fall `software_hold`, diesel `NOx/VOC` air cue, `120k lux` sun auto-brightness, `915 MHz` LoRa site link, earmuff-piercing haptics |
+| **2. CNC & Cobot Tending-Cell HUD** | [`workplace-cnc-machinery-cobot`](../recipes/workplace-cnc-machinery-cobot/recipe.json) | **`$224.29`** ([DigiKey List](https://www.digikey.com/en/mylists/list/K4GVNIOTC6)) | CNC tending arms (`cnc-haas-vf2`, `cnc-tormach-1100mx`, `cnc-fanuc-robodrill`, `ur5e`, `ur10e`, `fanuc-crx10`) | Live `8x8` IR thermal spindle/billet hotspot readout (upgradeable to `32x24` `MLX90640`), coolant-mist/VOC index, signed `ROBOT.md` tier + swept-path HUD, glove-friendly `3.5 mm` pendant switch |
+| **3. Firefighter / Rescue Thermal Visor (Demo)** | [`workplace-firefighter-thermal-visor`](../recipes/workplace-firefighter-thermal-visor/recipe.json) | **`$335.24`** ([DigiKey List](https://www.digikey.com/en/mylists/list/6VY6EIXNKT)) | Scout quadrupeds & rescue UGVs (`unitree-go2`, `boston-spot`, `clearpath-husky`) | **Live `32x24` `MLX90640` false-color thermal heatmap overlay** on RGB OLED, photoacoustic `CO2`, VOC + barometric floor-altitude delta, `+/-200g` man-down LoRa beacon |
+| **4. Warehouse / AMR Fleet Visor** | [`workplace-warehouse-fleet-uwb`](../recipes/workplace-warehouse-fleet-uwb/recipe.json) | **`$223.03`** ([DigiKey List](https://www.digikey.com/en/mylists/list/PM7HKJNK7O)) | Logistics AMRs & bin cobots (`turtlebot4`, `clearpath-husky`, `ur10e`) | `8x8` 64-zone 3D ToF depth matrix, **Qorvo `DWM3000` UWB sub-10 cm AMR/forklift bearing**, hands-free QR/bin camera (`XIAO Sense`), spoken audio pick confirmations, 8-hr `1200 mAh` shift LiPo |
+| **5. Off-Grid Field / Ag Commander Helmet** | [`workplace-field-ag-lora-gnss`](../recipes/workplace-field-ag-lora-gnss/recipe.json) | **`$228.24`** ([DigiKey List](https://www.digikey.com/en/mylists/list/21PE1MMMR0)) | Field tractors, orchard rovers & inspection drones (`ag-isobus-tractor`, `ag-orchard-rover`, `ag-greenhouse-gantry`) | **GNSS GPS geofence HUD**, multi-km `915 MHz` LoRa link (zero cell needed), `4 m` laser geo-waypoint tagger (`BNO085 + GPS + ToF`), spray-drift weather/baro, `120k lux` daylight contrast |
+| **6. Combined Expansion Pack (All 13 Swap-In Sensors)** | All 5 demos on 1 core | **`$425.00`** ([DigiKey List](https://www.digikey.com/en/mylists/list/6IO3BOA8PP)) | All presets above | One of every specialty sensor (`MLX90640`, `AMG8833`, `VL53L1X`, `VL53L5CX`, `ADXL375`, `SCD41`, `BME688`, `SGP41`, `VEML7700`, `RFM95W`, `PA1010D`, `SAM-M10Q`, `DWM3000EVB`) to hot-swap onto a single helmet core |
 
 *(All five share the exact same `$137.29` industrial helmet core: `XIAO ESP32-S3`, `1.27"` RGB OLED, `BNO085`, `PCA9548A`, `AW9523`, `2x ICS-43434`, `DRV2605L` + coin motor, `1200 mAh` protected LiPo, `MAX17048`, JST-PH pigtail + switch breakout, STEMMA QT cables, and silicone ribbon. Order your preferred optics kit separately; for blazing outdoor sun on Builds 1 and 5, you can swap Line 2 `1528-1198-ND` `$29.95` to `1528-5297-ND` `1.12"` monochrome OLED `$17.50` + Lee `#124` green gel for higher daylight contrast.)*
 
@@ -131,7 +132,7 @@ Every single sensor uses a verified **DigiKey** part number over solder-minimal 
 
 ---
 
-## 5. Variant 4: Warehouse / Logistics & Multi-AMR Fleet Coordinator Visor (`~$223.14` Sense / `~$213.14` Std)
+## 5. Variant 4: Warehouse / Logistics & Multi-AMR Fleet Coordinator Visor (`$223.03` Live DigiKey Total)
 
 ### How It Showcases Human + Robot Teamwork
 - **Sub-10 cm UWB Fleet Awareness:** `Qorvo DWM3000EVB` (`2312-DWM3000EVB-ND`) ranges peer-to-peer against warehouse AMRs (`TurtleBot 4`, `Clearpath Husky`) and forklifts so color-coded HUD vectors warn `AMR-04: 3.1 m LEFT` before a robot rounds a blind aisle corner (`0 PL/SIL` visual awareness alongside hardware lidar safety scanners).
@@ -199,3 +200,26 @@ Every single sensor uses a verified **DigiKey** part number over solder-minimal 
 2,1528-2692-ND
 ```
 *(Swap Line 6 to `1,1568-21834-ND` for the `u-blox SAM-M10Q` quad-constellation GNSS upgrade, and optionally add `1,1528-4407-ND` `MLX90640` thermal camera for solar-panel hotspot or livestock inspection.)*
+
+---
+
+## 7. Combined Workplace Sensor Expansion Pack (`$425.00` Live DigiKey Total, 13 Lines)
+
+Saved DigiKey List: https://www.digikey.com/en/mylists/list/6IO3BOA8PP . Build ONE shared helmet/visor core (`$137.29`) and order this single 13-sensor cartridge pack to swap across all 5 workplace demonstrations:
+
+```csv
+1,1528-4407-ND
+1,1528-2409-ND
+1,1528-3967-ND
+1,1568-18642-ND
+1,1528-5374-ND
+1,1528-5190-ND
+1,1528-5046-ND
+1,1528-6455-ND
+1,1528-2891-ND
+1,1528-1667-ND
+1,1528-4415-ND
+1,1568-21834-ND
+1,2312-DWM3000EVB-ND
+```
+
