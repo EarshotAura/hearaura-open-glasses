@@ -409,7 +409,11 @@ HOLDs. Its thresholds are tuned on synthetic traces only.
 simulator input back-channel (`hosts/sim/bridge.py` `/input`): token,
 content type and BLE refusals, the 10 Hz heartbeat that keeps an idle
 simulator fresh, and the simulator's Nod, Shake, Tap and Hold buttons run
-through the gesture detector. `sh tests/run_all.sh` runs every suite (C, node and
+through the gesture detector. `tests/test_agent_host.py` covers the
+agent-host daemon (`hosts/agent-host/`): the 127.0.0.1:8773 bind, the FIFO
+long-poll queue, approval timing, stale sensors, TTL and old prompt ids, and
+HOLD only during a robot move in flight (stub hold sink, no gate).
+`sh tests/run_all.sh` runs every suite (C, node and
 Python, stdlib only) and must report 0 failures.
 The caption and sensor byte formats are pinned by unit tests in the HearAura
 app. As of this writing the link has not been exercised on real hardware. If
