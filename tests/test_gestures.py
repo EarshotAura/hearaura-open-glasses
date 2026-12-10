@@ -463,3 +463,32 @@ class ConversationalScanningFalsePositives(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TapOnlyGlasses(unittest.TestCase):
+    """Glasses with no head motion (About motion: false), e.g. the G2."""
+
+    def test_double_tap_approves_only_after_one_second(self):
+        early = gestures.detect([], inputs=[(10.5, "APPROVE", "double")], prompt_shown_at=10.0)
+        self.assertEqual(early.approvals, ())
+        late = gestures.detect([], inputs=[(11.2, "APPROVE", "double")], prompt_shown_at=10.0)
+        self.assertEqual(late.action, "approve")
+        self.assertEqual(late.gesture, "double_tap")
+
+    def test_double_tap_needs_a_visible_prompt(self):
+        res = gestures.detect([], inputs=[(11.2, "APPROVE", "double")], prompt_shown_at=None)
+        self.assertIsNone(res.action)
+
+    def test_single_tap_alone_never_approves(self):
+        res = gestures.detect([], inputs=[(11.2, "APPROVE", "tap"), (11.4, "APPROVE", "tap")],
+                              prompt_shown_at=10.0)
+        self.assertIsNone(res.action)
+
+    def test_swipe_hold_only_in_a_robot_session_and_beats_approval(self):
+        inputs = [(11.2, "APPROVE", "double"), (11.3, "HOLD", "swipe")]
+        off = gestures.detect([], inputs=inputs, prompt_shown_at=10.0, robot_session=False)
+        self.assertTrue(off.hold_suppressed)
+        self.assertEqual(off.action, "approve")
+        on = gestures.detect([], inputs=inputs, prompt_shown_at=10.0, robot_session=True)
+        self.assertEqual((on.action, on.gesture), ("hold", "swipe"))
+        self.assertEqual(on.approvals, ())

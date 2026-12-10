@@ -89,7 +89,8 @@ class Rig:
         self.clock = Clock()
         self.out = Out()
         self.sink = Sink(self.out, latched)
-        self.host = agent_host.AgentHost(output=self.out, hold_sink=self.sink, clock=self.clock)
+        self.host = agent_host.AgentHost(output=self.out, hold_sink=self.sink, clock=self.clock,
+                                         wall_clock=lambda: 1000.0)
         if live:
             self.host.on_link("live", "sim")
             self.host.on_about({"kinds": list(kinds)})
@@ -332,6 +333,58 @@ class Approval(unittest.TestCase):
         self.assertFalse(p.done)
         r.event(f"APPROVE {p.prompt_id} 6 tap")
         self.assertEqual(p.result["decision"], "allow")
+
+
+class DecisionLog(unittest.TestCase):
+    def test_every_ending_is_logged_with_who_answered(self):
+        r = Rig()
+        with self.assertLogs("agent-host", level="INFO") as logs, \
+                self.assertLogs("agent-host.decisions", level="INFO") as dec:
+            a = r.host.submit(pager_req("aaa111"))
+            r.idle(1.2)
+            r.nod()
+            r.event(f"APPROVE {a.prompt_id} 1 tap")
+            b = r.host.submit(pager_req("bbb222"))
+            r.event(f"DENY {b.prompt_id} 2 tap")
+            r.host.submit(pager_req("ccc333", ttl=15))
+            r.idle(15.3)
+            d = r.host.submit(pager_req("ddd444"))
+            r.host.cancel(d)
+        rows = [json.loads(x.split(":", 2)[2]) for x in dec.output]
+        self.assertEqual([x["reason"] for x in rows], ["approved", "denied", "ttl", "cancelled"])
+        self.assertEqual(rows[0]["decision"], "allow")
+        self.assertEqual(rows[0]["gesture"], "nod+tap")
+        self.assertEqual(rows[0]["line"], "ls -la")
+        self.assertTrue(all("nonce" not in x for x in rows))
+        self.assertTrue(all(x["at"] == 1000.0 for x in rows))
+        text = "\n".join(logs.output)
+        self.assertIn("APPROVED on the glasses gesture=nod+tap", text)
+        self.assertIn("DENIED on the glasses", text)
+        self.assertIn("timed out on the glasses", text)
+        self.assertIn("answered at the terminal", text)
+        self.assertIn("shown (", text)
+        recent = r.host.state()["recent_decisions"]
+        self.assertEqual(len(recent), 4)
+        self.assertTrue(all("nonce" not in x for x in recent))
+
+    def test_decision_log_flag_writes_json_lines(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "decisions.jsonl")
+            handler = logging.FileHandler(path, encoding="utf-8")
+            handler.setFormatter(logging.Formatter("%(message)s"))
+            agent_host.decisions.addHandler(handler)
+            agent_host.decisions.setLevel(logging.INFO)
+            try:
+                r = Rig()
+                p = r.host.submit(pager_req())
+                r.event(f"DENY {p.prompt_id} 1 tap")
+            finally:
+                agent_host.decisions.removeHandler(handler)
+                handler.close()
+            with open(path) as f:
+                rows = [json.loads(x) for x in f]
+        self.assertEqual([(x["decision"], x["reason"]) for x in rows], [("deny", "denied")])
 
 
 class Denials(unittest.TestCase):

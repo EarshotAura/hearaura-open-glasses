@@ -13,6 +13,17 @@ Open the bridge URL with the token so the simulator posts head pose and
 taps. agent-host reads them from `GET <bridge>/input` and draws frames with
 `POST <bridge>/frame`. `--bridge` must be an `http://` loopback URL.
 
+Every prompt it shows and every way one ends (approved or denied on the
+glasses, timed out, answered at the terminal, link lost) is logged as one
+`INFO` line, and the last 10 are in `GET /state` as `recent_decisions`.
+`--decision-log FILE` also appends one JSON line per finished prompt:
+reason, gesture, seconds on screen, source and the card's first line.
+
+Glasses whose About says `"motion": false` (the Even Realities G2 through
+[`../even-g2/`](../even-g2/README.md)) stay live on a bridge `heartbeat`
+event instead of `sensors`; `/state` shows `liveness: heartbeat`. They
+approve with `APPROVE ... double` and send HOLD as `HOLD 0 <seq> swipe`.
+
 It binds `127.0.0.1:8773` and nothing else. There is no host or port flag,
 and `make_server()` refuses every other address.
 
