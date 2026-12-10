@@ -91,6 +91,7 @@ HOLD_REASONS = {
     "shake+shake": "glasses_double_shake",
     "long": "glasses_long_press",
     "triple": "glasses_triple_tap",
+    "swipe": "glasses_swipe_up",
 }
 
 log = logging.getLogger("agent-host")
