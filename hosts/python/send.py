@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sends captions, notes, alerts, cards, and speaker radar frames to open glasses.
+"""Sends captions, notes, alerts, cards, radar and prompt frames to open glasses.
 
 Works with real Bluetooth LE glasses (`pip install bleak`), with the local
 browser simulator bridge (`--sim-url http://127.0.0.1:8765`, stdlib only), or
@@ -14,6 +14,12 @@ Examples:
         python3 send.py --card --slot 2 --sim-url http://127.0.0.1:8765
     python3 send.py --radar --speaker 2 --take-turns \\
         "1:-38:Alex|2:0:Priya*|3:42:Marcus|T:NEXT 18s" --dry-run
+    printf "RUN? claude\\nls -la\\ncwd:project\\nTERMINAL ALSO LIVE\\n" | \\
+        python3 send.py --prompt --prompt-id 7 --prompt-ttl 30 --dry-run
+    python3 send.py --decode-event 02415050524f5645203720312074617020
+
+Kind 8 (Prompt) and the Events grammar are draft 0.6: simulator only, not
+yet parsed by any firmware.
 
 The wire format is documented in ../../docs/PROTOCOL.md.
 """
@@ -28,8 +34,10 @@ SERVICE = "8e7f1a50-0871-4a2c-9d4b-6a1b5c0e0001"
 CAPTIONS = "8e7f1a50-0871-4a2c-9d4b-6a1b5c0e0002"
 SENSORS = "8e7f1a50-0871-4a2c-9d4b-6a1b5c0e0003"
 ABOUT = "8e7f1a50-0871-4a2c-9d4b-6a1b5c0e0005"
+EVENTS = "8e7f1a50-0871-4a2c-9d4b-6a1b5c0e0006"
 
 LIVE, FINAL, CLEAR, NOTE, ALERT, CARD, RADAR = 1, 2, 3, 4, 5, 6, 7
+PROMPT = 8  # draft 0.6, simulator only
 UNKNOWN_BEARING = 0x80
 DEFAULT_MTU = 247
 
@@ -41,6 +49,7 @@ KIND_NAMES = {
     ALERT: "ALERT",
     CARD: "CARD",
     RADAR: "RADAR",
+    PROMPT: "PROMPT",
 }
 
 ALERT_CODES = {
@@ -225,6 +234,8 @@ def frames(kind, text, room=244, arg1=0, bearing=UNKNOWN_BEARING, flags=0):
     """Splits text into frames of at most `room` bytes, never inside a character."""
     room = max(20, int(room))
     data = text.encode("utf-8") if text else b""
+    if int(kind) == PROMPT and len(data) > room - 4:
+        raise PromptError("kind 8 (Prompt) is never fragmented; use prompt_frames() for fallback")
     base_flags = int(flags) & ~0x01
     prefix = bytes([int(kind) & 0xFF, int(arg1) & 0xFF, int(bearing) & 0xFF])
     if not data:
@@ -305,21 +316,301 @@ def downgrade_for_kinds(kind, arg1, bearing, flags, text, supported_kinds):
     return None
 
 
+# ---------------------------------------------------------------------------
+# Draft 0.6: caption kind 8 (Prompt). Simulator only; firmware 0.5.0 drops it.
+# ---------------------------------------------------------------------------
+
+PROMPT_LINE_MAX = 21
+PROMPT_FRAME_MAX = 124
+PROMPT_TTLS = (15, 30, 60, 120)  # flags bits 4-5
+PROMPT_ANSWERS = {"approve_deny": 0, "deny_only": 2}
+PROMPT_CARD_SLOT = 4
+PROMPT_FLAG_MORE = 0x01
+PROMPT_FLAG_CLEAR = 0x02
+
+
+class PromptError(ValueError):
+    """A kind 8 frame that must not be sent or must be dropped."""
+
+
+def _prompt_payload(title, lines):
+    rows = [title] + list(lines)
+    if len(rows) != 4:
+        raise PromptError("a prompt is exactly 4 lines: title plus 3 body lines")
+    for row in rows:
+        row = "" if row is None else str(row)
+        if "\n" in row:
+            raise PromptError("prompt lines must not contain a newline")
+        if len(row) > PROMPT_LINE_MAX:
+            raise PromptError(f"prompt line longer than {PROMPT_LINE_MAX} characters: {row!r}")
+    return "\n".join("" if r is None else str(r) for r in rows)
+
+
+def prompt_flags(ttl_s=30, answers="approve_deny", clear=False):
+    if ttl_s not in PROMPT_TTLS:
+        raise PromptError(f"prompt TTL must be one of {PROMPT_TTLS} seconds")
+    if answers not in PROMPT_ANSWERS:
+        raise PromptError(f"prompt answers must be one of {sorted(PROMPT_ANSWERS)}")
+    return (
+        (PROMPT_FLAG_CLEAR if clear else 0)
+        | (PROMPT_ANSWERS[answers] << 2)
+        | (PROMPT_TTLS.index(ttl_s) << 4)
+    )
+
+
+def encode_prompt(prompt_id, title, lines, ttl_s=30, answers="approve_deny", bearing=None):
+    """Encodes one kind 8 show frame. Never fragmented; raises PromptError if it cannot fit."""
+    if not 1 <= int(prompt_id) <= 255:
+        raise PromptError("prompt_id must be 1..255 for a show frame")
+    payload = _prompt_payload(title, lines).encode("utf-8")
+    frame = bytes([PROMPT, int(prompt_id), encode_bearing(bearing), prompt_flags(ttl_s, answers)]) + payload
+    if len(frame) > PROMPT_FRAME_MAX:
+        raise PromptError(f"prompt frame is {len(frame)} bytes; the limit is {PROMPT_FRAME_MAX}")
+    return frame
+
+
+def encode_prompt_clear(prompt_id=0):
+    """`[8, prompt_id, 0x80, 0x02]`: remove prompt `prompt_id`, or any prompt when 0."""
+    if not 0 <= int(prompt_id) <= 255:
+        raise PromptError("prompt_id must be 0..255")
+    return bytes([PROMPT, int(prompt_id), UNKNOWN_BEARING, PROMPT_FLAG_CLEAR])
+
+
+def decode_prompt(frame):
+    """Decodes a kind 8 frame the way glasses must. Raises PromptError for a frame to drop."""
+    frame = bytes(frame)
+    if len(frame) < 4 or frame[0] != PROMPT:
+        raise PromptError("not a kind 8 frame")
+    prompt_id, bearing, flags = frame[1], frame[2], frame[3]
+    if flags & PROMPT_FLAG_MORE:
+        raise PromptError("kind 8 is never fragmented: frame with the more bit set is dropped")
+    if len(frame) > PROMPT_FRAME_MAX:
+        raise PromptError("kind 8 frame longer than 124 bytes is dropped")
+    ttl_s = PROMPT_TTLS[(flags >> 4) & 0x03]
+    answers = "approve_deny" if ((flags >> 2) & 0x03) == 0 else "deny_only"
+    if flags & PROMPT_FLAG_CLEAR:
+        return {"clear": True, "prompt_id": prompt_id}
+    if prompt_id == 0:
+        raise PromptError("prompt_id 0 is only valid with clear_prompt")
+    try:
+        text = frame[4:].decode("utf-8")
+    except UnicodeDecodeError:
+        raise PromptError("prompt payload is not valid UTF-8")
+    rows = text.split("\n")
+    if len(rows) != 4 or any(len(r) > PROMPT_LINE_MAX for r in rows):
+        raise PromptError("prompt payload must be 4 lines of at most 21 characters")
+    return {
+        "clear": False,
+        "prompt_id": prompt_id,
+        "bearing": decode_bearing(bearing),
+        "answers": answers,
+        "ttl_s": ttl_s,
+        "title": rows[0],
+        "lines": rows[1:],
+    }
+
+
+def prompt_mode(supported_kinds):
+    """How a host draws a prompt for these glasses: "kind8", "card4" or "note"."""
+    if PROMPT in supported_kinds:
+        return "kind8"
+    if CARD in supported_kinds:
+        return "card4"
+    return "note"
+
+
+def _nearest_card_ttl_code(ttl_s):
+    # Card TTL codes 2 = 15 s, 3 = 60 s. Ties go to the shorter TTL.
+    return 2 if abs(ttl_s - 15) <= abs(ttl_s - 60) else 3
+
+
+def prompt_frames(prompt_id, title, lines, supported_kinds, ttl_s=30,
+                  answers="approve_deny", mtu=DEFAULT_MTU):
+    """Returns `(mode, frames)` for showing a prompt, following the draft 0.6 fallback.
+
+    kind8 needs 8 in ABOUT.kinds and a frame that fits in one write (MTU - 3).
+    Otherwise Card kind 6 in slot 4 when 6 is supported, else one Note line.
+    """
+    if not 1 <= int(prompt_id) <= 255:
+        raise PromptError("prompt_id must be 1..255 for a show frame")
+    payload = _prompt_payload(title, lines)
+    prompt_flags(ttl_s, answers)  # validates TTL and answers in every mode
+    mode = prompt_mode(supported_kinds)
+    if mode == "kind8":
+        frame = encode_prompt(prompt_id, title, lines, ttl_s, answers)
+        if len(frame) <= max(20, int(mtu) - 3):
+            return mode, [frame]
+        mode = "card4" if CARD in supported_kinds else "note"
+    if mode == "card4":
+        card_flags = _nearest_card_ttl_code(ttl_s) << 3  # glance_only 0
+        return mode, frames(CARD, payload, room=max(20, int(mtu) - 3), arg1=PROMPT_CARD_SLOT,
+                            flags=card_flags)
+    body = lines[0] if lines else ""
+    note = f"{title}: {body}" if body else str(title)
+    return mode, frames(NOTE, note, room=max(20, int(mtu) - 3))
+
+
+def prompt_clear_frames(mode, prompt_id=0):
+    """Frames that take a prompt off the glasses for the given prompt mode."""
+    if mode == "kind8":
+        return [encode_prompt_clear(prompt_id)]
+    if mode == "card4":
+        return [bytes([CARD, PROMPT_CARD_SLOT, UNKNOWN_BEARING, 0x04])]
+    return []
+
+
+def reconnect_reset_frames(supported_kinds):
+    """On every reconnect: clear any kind 8 prompt (if supported) and card slot 4."""
+    out = []
+    if PROMPT in supported_kinds:
+        out.append(encode_prompt_clear(0))
+    if CARD in supported_kinds:
+        out.append(bytes([CARD, PROMPT_CARD_SLOT, UNKNOWN_BEARING, 0x04]))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Draft 0.6: Events characteristic ...0006 (glasses to host).
+# ---------------------------------------------------------------------------
+
+EVENT_SOUND, EVENT_INPUT, EVENT_GESTURE = 1, 2, 3
+EVENT_LABEL_MAX = 48
+EVENT_VERBS = ("APPROVE", "DENY", "HOLD")
+EVENT_MODIFIERS = {
+    EVENT_INPUT: ("tap", "long", "triple"),
+    EVENT_GESTURE: ("nod", "shake"),
+}
+
+
+def _canonical_uint(token, max_digits, max_value):
+    if not token or len(token) > max_digits or not token.isascii() or not token.isdigit():
+        return None
+    if len(token) > 1 and token[0] == "0":
+        return None  # leading zeros are a bad number; never guess
+    value = int(token)
+    return value if value <= max_value else None
+
+
+def parse_pager_label(label, event_kind):
+    """Parses `<APPROVE|DENY|HOLD> <prompt_id> <seq> [modifier]`. Returns a dict or None."""
+    parts = label.split(" ")
+    if len(parts) not in (3, 4):
+        return None
+    verb = parts[0]
+    if verb not in EVENT_VERBS:
+        return None
+    prompt_id = _canonical_uint(parts[1], 3, 255)
+    seq = _canonical_uint(parts[2], 5, 65535)
+    if prompt_id is None or seq is None:
+        return None
+    if verb == "HOLD" and prompt_id != 0:
+        return None
+    if verb != "HOLD" and prompt_id == 0:
+        return None
+    modifier = None
+    if len(parts) == 4:
+        modifier = parts[3]
+        if modifier not in EVENT_MODIFIERS[event_kind]:
+            return None
+    return {"verb": verb, "prompt_id": prompt_id, "seq": seq, "modifier": modifier}
+
+
+def decode_event(data):
+    """Decodes one Events notify `[event_kind u8, UTF-8 label]`.
+
+    Returns a dict, or None for an event a host must ignore (unknown kind,
+    bad label, label over 48 bytes, or anything outside the pager grammar).
+    Sound events (kind 1) carry free text and are not pager input.
+    """
+    data = bytes(data)
+    if len(data) < 1:
+        return None
+    event_kind, raw = data[0], data[1:]
+    if len(raw) > EVENT_LABEL_MAX:
+        return None
+    try:
+        label = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    if event_kind == EVENT_SOUND:
+        return {"event_kind": event_kind, "type": "sound", "label": label}
+    if event_kind not in EVENT_MODIFIERS:
+        return None
+    if not label.isascii():
+        return None
+    parsed = parse_pager_label(label, event_kind)
+    if parsed is None:
+        return None
+    parsed.update({
+        "event_kind": event_kind,
+        "type": "input" if event_kind == EVENT_INPUT else "gesture",
+        "label": label,
+    })
+    return parsed
+
+
+def encode_event(event_kind, label):
+    """Encodes an Events notify (used by simulators and tests)."""
+    raw = str(label).encode("utf-8")
+    if len(raw) > EVENT_LABEL_MAX:
+        raise ValueError(f"event label is {len(raw)} bytes; the limit is {EVENT_LABEL_MAX}")
+    return bytes([int(event_kind) & 0xFF]) + raw
+
+
+def parse_about_inputs(about_raw):
+    """Returns `(events, inputs)` from ABOUT JSON: event kinds and input names the glasses send.
+
+    Both are empty sets when About is missing or older. Unknown values are kept
+    out; hosts ignore fields and names they do not know.
+    """
+    data = about_raw
+    if not isinstance(data, dict):
+        try:
+            data = json.loads(about_raw) if about_raw else {}
+        except (TypeError, ValueError):
+            data = {}
+    if not isinstance(data, dict):
+        return set(), set()
+    raw_events = data.get("events")
+    raw_inputs = data.get("inputs")
+    known_events = (EVENT_SOUND, EVENT_INPUT, EVENT_GESTURE)
+    known_inputs = EVENT_MODIFIERS[EVENT_INPUT] + EVENT_MODIFIERS[EVENT_GESTURE]
+    events = {
+        k for k in (raw_events if isinstance(raw_events, list) else [])
+        if isinstance(k, int) and not isinstance(k, bool) and k in known_events
+    }
+    inputs = {
+        n for n in (raw_inputs if isinstance(raw_inputs, list) else [])
+        if isinstance(n, str) and n in known_inputs
+    }
+    return events, inputs
+
+
 def describe_frame(frame):
     kind, arg1, bearing, flags = frame[0], frame[1], frame[2], frame[3]
     kname = KIND_NAMES.get(kind, f"CUSTOM({kind})")
     bval = decode_bearing(bearing)
     bstr = "unknown(0x80)" if bval is None else f"{bval:+d}deg(0x{bearing:02x})"
     payload = frame[4:].decode("utf-8", "replace")
-    return (
+    out = (
         f"kind={kind}({kname}) arg1={arg1} bearing={bstr} "
         f"flags=0x{flags:02x} bytes={len(frame)} text={payload!r}"
     )
+    if kind == PROMPT:
+        try:
+            d = decode_prompt(frame)
+            out += " clear" if d["clear"] else f" ttl={d['ttl_s']}s answers={d['answers']}"
+        except PromptError as exc:
+            out += f" DROPPED({exc})"
+    return out
 
 
 def build_parser():
     p = argparse.ArgumentParser(
-        description="Send Protocol v1.1 frames to open glasses (BLE, simulator bridge, or dry-run)."
+        description=(
+            "Send Protocol v1.1 frames (plus draft 0.6 kind 8 Prompt) to open glasses "
+            "(BLE, simulator bridge, or dry-run)."
+        )
     )
     mode = p.add_argument_group("frame kind (default: final caption)")
     mode.add_argument("--live", action="store_true", help="send kind=1 LIVE caption")
@@ -337,7 +628,48 @@ def build_parser():
     )
     mode.add_argument("--card", action="store_true", help="send kind=6 CARD (newline-delimited)")
     mode.add_argument("--radar", action="store_true", help="send kind=7 RADAR (pipe-delimited tokens)")
+    mode.add_argument(
+        "--prompt",
+        action="store_true",
+        help="send kind=8 PROMPT (draft 0.6, simulator only): title + 3 lines, newline-delimited",
+    )
     mode.add_argument("--about", action="store_true", help="read and print the glasses ABOUT JSON")
+    mode.add_argument(
+        "--decode-event",
+        default=None,
+        metavar="HEX",
+        help="decode one Events (...0006) notify given as hex, print JSON, and exit",
+    )
+    mode.add_argument(
+        "--listen-events",
+        action="store_true",
+        help="BLE only: subscribe to Events (...0006) and print each decoded event as JSON",
+    )
+
+    prompt_g = p.add_argument_group("PROMPT options (kind=8, draft 0.6)")
+    prompt_g.add_argument(
+        "--prompt-id",
+        default=None,
+        type=parse_speaker,
+        help="prompt_id 1..255 (default 1; 0 with --clear-prompt clears any prompt)",
+    )
+    prompt_g.add_argument(
+        "--prompt-ttl",
+        default=30,
+        type=int,
+        choices=PROMPT_TTLS,
+        help="prompt TTL in seconds: 15, 30, 60 or 120 (default: 30)",
+    )
+    prompt_g.add_argument(
+        "--deny-only",
+        action="store_true",
+        help="answers = deny only (flags bits 2-3 = 2)",
+    )
+    prompt_g.add_argument(
+        "--clear-prompt",
+        action="store_true",
+        help="send clear_prompt (flags bit 1) for --prompt-id (default 0 = any prompt)",
+    )
 
     alert_g = p.add_argument_group("ALERT options (kind=5)")
     alert_g.add_argument(
@@ -447,6 +779,8 @@ def resolve_spec(args):
         selected.append(CARD)
     if args.radar or args.take_turns or args.your_turn or args.warn_5s:
         selected.append(RADAR)
+    if args.prompt or args.clear_prompt:
+        selected.append(PROMPT)
 
     if len(selected) > 1:
         names = ", ".join(KIND_NAMES[k] for k in selected)
@@ -478,6 +812,10 @@ def resolve_spec(args):
         )
         return kind, arg1, bearing, flags, False
 
+    if kind == PROMPT:
+        pid = args.prompt_id if args.prompt_id is not None else (0 if args.clear_prompt else 1)
+        return PROMPT, pid, UNKNOWN_BEARING, 0, bool(args.clear_prompt)
+
     if kind == CLEAR:
         return CLEAR, 0, UNKNOWN_BEARING, 0, True
 
@@ -491,9 +829,9 @@ def cli_text_payload(args, kind):
     """Returns explicit text from --text / positional args, or None to read stdin."""
     if args.text is not None:
         raw = args.text
-        return raw.replace("\\n", "\n") if kind == CARD else raw
+        return raw.replace("\\n", "\n") if kind in (CARD, PROMPT) else raw
     if args.message:
-        if kind == CARD:
+        if kind in (CARD, PROMPT):
             return "\n".join(part.replace("\\n", "\n") for part in args.message)
         return " ".join(args.message)
     return None
@@ -535,6 +873,43 @@ def sim_post_frames(sim_url, encoded_frames):
         sys.exit(f"Failed posting frame to {url}: {exc}")
 
 
+def prompt_cli_frames(args, prompt_id, text, supported, mtu):
+    """Returns `(mode, frames)` for --prompt / --clear-prompt, or exits with the reason."""
+    try:
+        if args.clear_prompt:
+            mode = prompt_mode(supported)
+            return mode, prompt_clear_frames(mode, prompt_id)
+        rows = (text or "").replace("\r", "").split("\n")
+        if len(rows) > 4:
+            raise PromptError("a prompt is at most 4 lines: title plus 3 body lines")
+        rows += [""] * (4 - len(rows))
+        answers = "deny_only" if args.deny_only else "approve_deny"
+        return prompt_frames(prompt_id, rows[0], rows[1:], supported,
+                             ttl_s=args.prompt_ttl, answers=answers, mtu=mtu)
+    except PromptError as exc:
+        sys.exit(f"Prompt not sent: {exc}")
+
+
+def emit_prompt_dry_run(args, prompt_id, text, target_kinds):
+    tiers = (
+        [("target", target_kinds)]
+        if target_kinds is not None
+        else [
+            ("draft 0.6 (kinds [1..8])", {LIVE, FINAL, CLEAR, NOTE, ALERT, CARD, RADAR, PROMPT}),
+            ("v0.5.0 (kinds [1..7])", {LIVE, FINAL, CLEAR, NOTE, ALERT, CARD, RADAR}),
+            ("v0.4.0 (kinds [1,2,3,4])", {LIVE, FINAL, CLEAR, NOTE}),
+        ]
+    )
+    for name, kinds in tiers:
+        mode, encoded = prompt_cli_frames(args, prompt_id, text, kinds, args.mtu)
+        print(f"[dry-run] {name}: prompt_mode={mode}")
+        if not encoded:
+            print("  (nothing to send)")
+        for idx, frame in enumerate(encoded, 1):
+            print(f"  frame {idx}/{len(encoded)}: {frame.hex()}")
+            print(f"    {describe_frame(frame)}")
+
+
 def emit_dry_run(kind, arg1, bearing, flags, text, room, target_kinds):
     default_v11 = {LIVE, FINAL, CLEAR, NOTE, ALERT, CARD, RADAR}
     active_kinds = target_kinds if target_kinds is not None else default_v11
@@ -573,10 +948,12 @@ def iter_messages(args, kind, is_clear_only):
     if explicit is not None:
         yield explicit
         return
-    if is_clear_only and (sys.stdin.isatty() or args.clear or args.clear_alert or args.clear_slot):
+    if is_clear_only and (
+        sys.stdin.isatty() or args.clear or args.clear_alert or args.clear_slot or args.clear_prompt
+    ):
         yield ""
         return
-    if kind == CARD:
+    if kind in (CARD, PROMPT):
         content = sys.stdin.read().rstrip("\r\n")
         if content:
             yield content
@@ -605,6 +982,9 @@ def run_dry_run(args):
     kind, arg1, bearing, flags, is_clear_only = resolve_spec(args)
     room = max(20, args.mtu - 3)
     for text in iter_messages(args, kind, is_clear_only):
+        if kind == PROMPT:
+            emit_prompt_dry_run(args, arg1, text, args.target_kinds)
+            continue
         emit_dry_run(kind, arg1, bearing, flags, text, room, args.target_kinds)
 
 
@@ -621,6 +1001,12 @@ def run_sim_url(args):
     warned = False
 
     for text in iter_messages(args, kind, is_clear_only):
+        if kind == PROMPT:
+            mode, encoded = prompt_cli_frames(args, arg1, text, supported, args.mtu)
+            print(f"prompt_mode={mode}", file=sys.stderr)
+            if encoded:
+                sim_post_frames(args.sim_url, encoded)
+            continue
         resolved = downgrade_for_kinds(kind, arg1, bearing, flags, text, supported)
         if resolved is None:
             if not warned:
@@ -667,12 +1053,32 @@ async def run_ble(args):
             print(about or "These glasses do not say (older firmware).")
             return
 
+        if args.listen_events:
+            def on_event(_sender, data):
+                decoded = decode_event(data)
+                if decoded is None:
+                    print(f"ignored event {bytes(data).hex()}", file=sys.stderr)
+                else:
+                    print(json.dumps(decoded), flush=True)
+
+            await glasses.start_notify(EVENTS, on_event)
+            print("Listening for Events. Ctrl-C to stop.", file=sys.stderr)
+            while True:
+                await asyncio.sleep(3600)
+
         supported = args.target_kinds if args.target_kinds is not None else parse_about_kinds(about)
         room = max(20, getattr(glasses, "mtu_size", DEFAULT_MTU) - 3)
         warned = False
 
         async def send_one(text):
             nonlocal warned
+            if kind == PROMPT:
+                mtu = getattr(glasses, "mtu_size", DEFAULT_MTU)
+                mode, encoded = prompt_cli_frames(args, arg1, text, supported, mtu)
+                print(f"prompt_mode={mode}", file=sys.stderr)
+                for frame in encoded:
+                    await glasses.write_gatt_char(CAPTIONS, frame, response=False)
+                return
             resolved = downgrade_for_kinds(kind, arg1, bearing, flags, text, supported)
             if resolved is None:
                 if not warned:
@@ -698,7 +1104,7 @@ async def run_ble(args):
             return
 
         loop = asyncio.get_running_loop()
-        if kind == CARD:
+        if kind in (CARD, PROMPT):
             content = await loop.run_in_executor(None, sys.stdin.read)
             content = content.rstrip("\r\n")
             if content:
@@ -722,6 +1128,16 @@ async def run_ble(args):
 def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.decode_event is not None:
+        try:
+            raw = bytes.fromhex(args.decode_event.replace(" ", ""))
+        except ValueError:
+            sys.exit("--decode-event expects hex bytes, e.g. 0241505052...")
+        decoded = decode_event(raw)
+        print(json.dumps(decoded) if decoded is not None else "ignored (not a valid draft 0.6 event)")
+        return
+    if args.listen_events and (args.dry_run or args.sim_url):
+        sys.exit("--listen-events needs real BLE glasses; the simulator bridge serves /input instead.")
     if args.dry_run:
         run_dry_run(args)
     elif args.sim_url:

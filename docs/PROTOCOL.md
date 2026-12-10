@@ -10,6 +10,20 @@ Two words used below: the **glasses** are the device you wear, and the
 **host** is whatever drives them (a phone, a laptop, a small computer in a
 pocket).
 
+## Draft 0.6 (simulator only)
+
+Sections marked **draft 0.6** add three things for hosts that ask the wearer
+a yes or no question: caption kind 8 (Prompt), a label grammar for the
+Events characteristic, and two About fields (`events`, `inputs`). Draft 0.6
+runs in the simulators only. No firmware parses it yet: firmware `0.5.0`
+drops kind 8 as an unknown kind and does not send Events. The bytes may
+still change before a firmware release adopts them. Everything outside the
+draft 0.6 sections is unchanged.
+
+The glasses decide nothing in draft 0.6. A Prompt is something to draw, and
+an event is an input the host weighs by its own rules. The link is not a
+safety function and carries no PL or SIL credit.
+
 ## Where the thinking happens
 
 The link does not care. Three places are possible, and a build can mix them:
@@ -45,7 +59,7 @@ Only Captions is required. No pairing or bonding is needed.
    Hosts ignore a characteristic, an About field, trailing sensor bytes, or
    an event they do not know.
 4. A host reads About, if it is there, before sending anything newer than
-   kinds 1 to 3, and checks `ABOUT.kinds` before sending kinds 5 to 7.
+   kinds 1 to 3, and checks `ABOUT.kinds` before sending kinds 5 to 8.
 
 ## Caption frames (host to glasses)
 
@@ -55,9 +69,9 @@ UTF-8 text: `[kind, arg1, bearing, flags, utf8...]`.
 | Byte | Meaning |
 |---|---|
 | 0 | `kind`: frame kind (see below) |
-| 1 | `arg1`: speaker number for kinds 1 to 4 (`0` = unknown or nobody, `1..255` = anonymous speaker); `alert_code` for kind 5; `slot` for kind 6; `active_speaker` for kind 7 |
+| 1 | `arg1`: speaker number for kinds 1 to 4 (`0` = unknown or nobody, `1..255` = anonymous speaker); `alert_code` for kind 5; `slot` for kind 6; `active_speaker` for kind 7; `prompt_id` for kind 8 (draft 0.6) |
 | 2 | `bearing`: signed 8-bit integer in steps of 2 degrees relative to straight ahead, positive to the wearer's right. `-128` (`0x80`) = unknown or omni |
-| 3 | `flags`: bit 0 (`0x01`) = `more` (more frames of this payload follow). Bits 1 to 7 are `0` for kinds 1 to 4 and defined per kind for kinds 5 to 7 |
+| 3 | `flags`: bit 0 (`0x01`) = `more` (more frames of this payload follow). Bits 1 to 7 are `0` for kinds 1 to 4 and defined per kind for kinds 5 to 8. Kind 8 never sets bit 0 |
 | 4... | UTF-8 text. Text is split only between characters, so each frame is valid UTF-8 on its own |
 
 | Kind | Name | Meaning |
@@ -69,7 +83,8 @@ UTF-8 text: `[kind, arg1, bearing, flags, utf8...]`.
 | 5 | Alert | Non-destructive sound or safety alert overlay with auto-TTL; preserves `lastFinal` underneath |
 | 6 | Card | Structured multi-line HUD card in a numbered slot (`0..15`), optional head-up glance gating and TTL |
 | 7 | Radar | Multi-speaker spatial radar pips and optional Take Turns cue for the caption top strip |
-| 8 to 127 | Reserved | Reserved for later versions of this link |
+| 8 | Prompt | **Draft 0.6, simulator only.** A question card the wearer can answer with head or button input. Never fragmented |
+| 9 to 127 | Reserved | Reserved for later versions of this link |
 | 128 to 255 | Private | Yours: for experiments between your own host and your own glasses |
 
 A long payload arrives as several frames; join them until a frame with bit 0
@@ -82,6 +97,8 @@ Starting in firmware `0.5.0`, the glasses validate `kind` before touching
 any field. Unknown `kind` bytes (`0`, `8..255`) are dropped immediately so
 they never overwrite `speaker`, `bearing`, `liveText`, `lastFinal`, or
 `lastCaptionAt` (and never disturb an in-flight multi-frame caption).
+Firmware `0.5.0` treats kind 8 as unknown, so a draft 0.6 Prompt sent to it
+changes nothing. Hosts do not send it there anyway (rule 4).
 
 A minimal display shows the newest live text, and replaces it with nothing
 on clear. A fuller one keeps the last one or two final sentences above it,
@@ -159,14 +176,54 @@ across the top 10 pixels of the caption view.
 - Freshness: the radar strip expires automatically after 10 seconds without
   an update, or immediately on `kind = 3` (`Clear`).
 
+### Kind 8: Prompt (`PROMPT`, draft 0.6, simulator only)
+
+A question for the wearer, such as "may this command run?". The glasses
+draw it and report inputs on Events; the host decides what the inputs mean.
+Firmware `0.5.0` does not parse it.
+
+- `arg1`: `prompt_id` (`1..255`). `0` is invalid for a show frame; with
+  `clear_prompt` set, `0` means "clear any prompt".
+- `bearing`: 2-degree steps, or `0x80` for none (prompts normally use `0x80`).
+- `flags`:
+  - bit 0 (`0x01`): `more`. **Must be 0.** Glasses drop a kind 8 frame with
+    bit 0 set. A Prompt is never fragmented.
+  - bit 1 (`0x02`): `clear_prompt` (remove prompt `prompt_id`, or any prompt
+    if `prompt_id` is 0; payload ignored)
+  - bits 2..3 (`(flags >> 2) & 0x03`): `answers` (`0` = approve or deny,
+    `2` = deny only; `1` and `3` are reserved and read as deny only)
+  - bits 4..5 (`(flags >> 4) & 0x03`): `ttl` (`0` = `15 s`, `1` = `30 s`,
+    `2` = `60 s`, `3` = `120 s`)
+  - bits 6..7: reserved, `0`
+- Payload: UTF-8, `\n`-separated, exactly 4 lines: a title and 3 body lines,
+  each at most 21 characters. The renderer pads short lines; padding is not
+  sent. Empty lines are allowed. The answer hint and the TTL countdown are
+  drawn by the renderer from `flags` and are not sent.
+- Size: frame length is 4 plus the payload, at most **124 bytes** (payload at
+  most 120 bytes). A host sends kind 8 only when the negotiated ATT MTU minus
+  3 is at least the frame length; otherwise it uses the Card fallback below.
+- Example, approve or deny, 30 s TTL, `prompt_id` 7:
+  `08 07 80 10` then `RUN? claude\nls -la\ncwd:project\nTERMINAL ALSO LIVE`.
+
+Host rules:
+
+- Send kind 8 only if `ABOUT.kinds` contains 8. Otherwise see the fallback
+  in the next section.
+- Never reuse a `prompt_id` within its TTL plus 30 s.
+- On every reconnect: reset the `prompt_id` counter to 1, send
+  `[8, 0, 0x80, 0x02]` (clear any prompt) if kind 8 is supported, clear card
+  slot 4, and treat every pending prompt as denied.
+- Only one prompt is on screen at a time. A TTL expiry counts as a deny.
+
 ### View priority on 128x64 glasses
 
 1. Active `ALERT` (highest priority; preserves `lastFinal` underneath)
-2. `CARD` with `glance_only` set when head pitch hysteresis is active (`> +18` deg enter, `< +13` deg exit)
-3. Active non-glance `CARD` (most recently updated slot)
-4. `CAPTIONS` (live or final text within 20 s, plus top Radar Strip while fresh)
-5. `CARD` with `glance_only` set when idle (no active captions or fresh radar)
-6. Hardware status page
+2. Active `PROMPT` (draft 0.6 glasses only)
+3. `CARD` with `glance_only` set when head pitch hysteresis is active (`> +18` deg enter, `< +13` deg exit)
+4. Active non-glance `CARD` (most recently updated slot)
+5. `CAPTIONS` (live or final text within 20 s, plus top Radar Strip while fresh)
+6. `CARD` with `glance_only` set when idle (no active captions or fresh radar)
+7. Hardware status page
 
 ### Backward compatibility and `ABOUT.kinds` fallback
 
@@ -183,6 +240,19 @@ When a newer host connects to older `v0.4.0` glasses (`ABOUT.kinds` is
   (`Note`) summary (or `kind = 2` if `4` is unsupported). Skip `glance_only`
   cards so they do not interrupt active speech.
 - `RADAR` (`kind = 7`): skip sending.
+
+When a host wants to show a `PROMPT` (`kind = 8`, draft 0.6) and
+`ABOUT.kinds` does not contain 8:
+
+- If `ABOUT.kinds` contains 6 (firmware `0.5.0`): send a `CARD` in slot
+  **4** with `glance_only` clear, the same 4 lines, and the nearest Card TTL
+  (`15 s` for a 15 s or 30 s prompt, `60 s` for 60 s or 120 s). Clear slot 4
+  with `clear_slot` when the prompt ends. Also use this when the kind 8 frame
+  does not fit the MTU.
+- Otherwise (`v0.4.0` glasses, or no About): send one `kind = 4` (`Note`)
+  line, `<title>: <line 2>`.
+- In both fallbacks the glasses draw text only. Answers come from Sensors
+  (head gestures the host detects) and the host's own inputs.
 
 ## Sensor reports (glasses to host, optional)
 
@@ -237,6 +307,14 @@ host can decide what to send:
  "mics":"row","camera":true,"kinds":[1,2,3,4,5,6,7],"ai":["voice-direction","face-distance"]}
 ```
 
+Draft 0.6 glasses (today only the simulators) add kind 8 and two fields:
+
+```json
+{"link":1,"firmware":"sim","screen":[128,64],"motion":true,
+ "mics":"row","camera":false,"kinds":[1,2,3,4,5,6,7,8],"ai":["voice-direction"],
+ "events":[2,3],"inputs":["tap","long","nod","shake"]}
+```
+
 | Field | Meaning |
 |---|---|
 | `link` | The version of this document the glasses follow |
@@ -247,21 +325,68 @@ host can decide what to send:
 | `camera` | Whether there is a camera |
 | `kinds` | The caption kinds the glasses understand |
 | `ai` | What the glasses work out by themselves. Today: `voice-direction`, `face-distance`. New names may appear; ignore ones you do not know |
+| `events` | Draft 0.6. The Events `event_kind` values these glasses send (`1` sound, `2` input, `3` gesture). Missing means none |
+| `inputs` | Draft 0.6. The Events modifiers these glasses can produce: `tap`, `long`, `triple`, `nod`, `shake`. Missing means none. New names may appear; ignore ones you do not know |
 
-Glasses without About are treated as understanding kinds 1 to 3.
+Glasses without About are treated as understanding kinds 1 to 3. Hosts
+ignore any About field they do not know.
 
 ## Audio (reserved)
 
 Planned: the glasses' microphone as 16 kHz mono mu-law: a 4-byte big-endian
 sequence number, then one byte per sample. No host subscribes to it yet.
 
-## Events (reserved)
+## Events (draft 0.6)
 
-Planned: things the glasses recognise by themselves, sent when they happen:
-one byte for the kind of event, then a short UTF-8 label (for example a
-sound the board has learned, or a wake word). Nothing sends or reads it yet.
-It is here so that a board that can recognise something has a place to say
-so without changing anything above.
+Things the glasses notice by themselves, sent when they happen. The layout
+is the one reserved since version 1: one byte for the kind of event, then a
+short UTF-8 label, `[event_kind u8, label...]`. One event per notify, label
+at most 48 bytes, never fragmented. This section is the reference; the
+simulators follow it. No firmware sends Events yet.
+
+| `event_kind` | Name | Label |
+|---|---|---|
+| 1 | sound | Free text, for example a sound the board has learned. Not pager input |
+| 2 | input | Pager grammar below, modifiers `tap`, `long`, `triple` |
+| 3 | gesture | Pager grammar below, modifiers `nod`, `shake` |
+| 0, 4 to 255 | | Ignored |
+
+Pager grammar (ASCII, single spaces, case-sensitive):
+
+```
+label     = verb SP prompt_id SP seq [SP modifier]
+verb      = "APPROVE" / "DENY" / "HOLD"
+prompt_id = 1*3DIGIT   ; 0..255. HOLD must use 0; APPROVE and DENY must use 1..255
+seq       = 1*5DIGIT   ; 0..65535, per connection, +1 per event, wraps to 0
+modifier  = "tap" / "long" / "triple" / "nod" / "shake"
+```
+
+Examples: `APPROVE 7 12 tap`, `APPROVE 7 13 nod`, `DENY 7 14 tap`,
+`HOLD 0 15 long`.
+
+Parsing rules for hosts:
+
+- An unknown verb, an unknown modifier, a modifier that does not belong to
+  the `event_kind`, extra tokens, a number out of range or with a leading
+  zero, or a HOLD whose `prompt_id` is not 0: ignore the whole event. Never
+  guess.
+- A repeated `seq` within 5 s on the same connection is a duplicate: ignore
+  it. `seq` restarts at 0 on each connection, and the host resets its
+  duplicate check too.
+
+What the words mean (the host applies these; the glasses only report):
+
+- `APPROVE` is one observation toward approval, never an approval by itself.
+  A host approves only after a nod plus a second input (a tap, or a second
+  nod within 2 s), with the prompt on screen for at least 1 s and the
+  `prompt_id` still the visible one. `APPROVE` with no modifier is ignored.
+- `DENY` denies the visible prompt when `prompt_id` matches. One input is
+  enough to deny.
+- `HOLD` asks the host to stop a robot move it has in flight. It is separate
+  from DENY: a DENY never becomes a HOLD, and a HOLD never answers a prompt.
+  A host acts on HOLD only while a robot move is in flight. A HOLD request is
+  a software request with no PL or SIL credit. It is not an emergency stop
+  and does not replace one.
 
 A picture channel is deliberately not reserved. Pictures staying on the
 glasses is a promise this project makes to the people the camera points at.
@@ -274,6 +399,9 @@ simulated sound: `cc -O2 -o test_doa tests/test_doa.c -lm && ./test_doa`.
 machine. `tests/test_protocol.c` exercises all frame kinds, unknown-kind
 isolation, multi-frame chunking, alert TTLs, card glance hysteresis, and
 radar parsing: `cc -O2 -o test_protocol tests/test_protocol.c && ./test_protocol`.
+`tests/test_send.py` covers the draft 0.6 encoders and decoders in
+`hosts/python/send.py`. `sh tests/run_all.sh` runs every suite (C, node and
+Python, stdlib only) and must report 0 failures.
 The caption and sensor byte formats are pinned by unit tests in the HearAura
 app. As of this writing the link has not been exercised on real hardware. If
 you build against it, open a build report.
