@@ -486,13 +486,25 @@ class Eligibility(unittest.TestCase):
         cmd42 = "python3 -c \"open('ok.txt','w').write('1')\""[:42].ljust(42, "x")
         self.assertEqual(len(cmd42), 42)
         self.assertEqual(cp.prompt_card(pager_event(cmd42)), (f"{lab} cwd:proj", [cmd42[:21], cmd42[21:]]))
-        # Short command, long cwd name: marker moves to the title when it fits there.
+        # Long cwd name: cut, ending in ~, on row 3 (short command) or in the title.
         long_cwd = "/x/" + "p" * 18
-        self.assertEqual(cp.prompt_card(pager_event("ls", cwd=long_cwd))[0], None)
+        self.assertEqual(cp.prompt_card(pager_event("ls", cwd=long_cwd)), (f"BASH {lab}", ["ls", "cwd:" + "p" * 16 + "~"]))
+        repo_cwd = "/home/user/projects/hearaura-open-glasses"
+        self.assertEqual(cp.prompt_card(pager_event("git status --short", cwd=repo_cwd)),
+                         (f"BASH {lab}", ["git status --short", "cwd:hearaura-open-gl~"]))
+        title, lines = cp.prompt_card(pager_event(cmd42, cwd=repo_cwd))
+        self.assertEqual(title, f"{lab} cwd:hearaura-~")
+        self.assertLessEqual(len(title), 21)
+        self.assertEqual(lines, [cmd42[:21], cmd42[21:]])
+        # A name with its own ~, or a cut leaving too little, goes to the screen.
+        self.assertEqual(cp.prompt_card(pager_event("ls", cwd="/x/a~" + "b" * 20)), (None, "cwd name too long"))
+        self.assertEqual(cp.cwd_marker("abcdefghijklmnop", 12), None)
+        self.assertEqual(cp.cwd_marker("abcdefghijklmnop", 13), "cwd:abcdefgh~")
         mid_cwd = "/x/abcdefghij"  # 14-char marker: fits row 3
         self.assertEqual(cp.prompt_card(pager_event("ls", cwd=mid_cwd)), (f"BASH {lab}", ["ls", "cwd:abcdefghij"]))
         # Every approvable card passes agent-host's own validation.
-        for ev in (pager_event("ls -la"), pager_event(cmd42), pager_event("ls", cwd=mid_cwd)):
+        for ev in (pager_event("ls -la"), pager_event(cmd42), pager_event("ls", cwd=mid_cwd),
+                   pager_event("ls", cwd=long_cwd), pager_event(cmd42, cwd=repo_cwd)):
             title, lines = cp.prompt_card(ev)
             agent_host.validate_prompt({"source": "claude-pager", "session_id": SID, "agent_label": lab,
                                         "title": title, "lines": lines, "answers": "approve_deny",
@@ -503,7 +515,7 @@ class Eligibility(unittest.TestCase):
                    pager_event("ls\nrm -rf ~"),
                    pager_event("ls\trm"),
                    pager_event("echo café"),
-                   pager_event("ls", cwd="/x/" + "q" * 30),
+                   pager_event("ls", cwd="/x/q~" + "q" * 30),
                    pager_event(tool="Write", tool_input={"file_path": "/a", "content": "b"}),
                    pager_event(tool="mcp__x__y", tool_input={}),
                    pager_event(tool_input={"command": ""})):

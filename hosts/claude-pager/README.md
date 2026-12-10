@@ -22,7 +22,10 @@ The logic is in `claude_pager.py`; the three scripts are thin wrappers.
 2. **Only short Bash commands are approvable.** The whole command must be
    printable ASCII with no newline, at most 42 characters, and fit rows 2
    and 3 of the card exactly as typed, together with a `cwd:<dir>` marker
-   (row 3 when the command fits row 2, else the title). Nothing is cut.
+   (row 3 when the command fits row 2, else the title). The command is
+   never cut. A folder name too long for its row is cut and ends in `~`
+   (`cwd:hearaura-open-gl~`); if fewer than 8 of its characters would
+   show, or the name has its own `~`, the request goes to `SEE SCREEN`.
    A trailing space, or a space on either side of the row 2 / row 3 break,
    is not approvable either, because padding makes it invisible. Anything else shows a display-only `SEE SCREEN` card and falls through to
    the terminal. Most requests end at the terminal.
