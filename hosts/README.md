@@ -10,7 +10,7 @@ app, one phone or one kind of intelligence.
 | [`python/send.py`](python/send.py) | A laptop or small computer (Linux, macOS, Windows) | Captions, notes, alerts, cards and speaker radar frames (BLE, simulator bridge or dry-run) | Ready for Protocol v1.1 (BLE not yet tested on hardware) |
 | [`sim/index.html`](sim/index.html) | Any modern web browser (no install or build step) | Interactive virtual glasses workbench with 3 hardware views, sensor deck and live frame composer | Ready |
 | [`sim/bridge.py`](sim/bridge.py) | Any computer with Python 3 (stdlib only) | Local HTTP/SSE bridge from scripts or `curl` to the browser simulator (and optional `--ble` glasses) | Ready |
-| [`agent-host/agent_host.py`](agent-host/agent_host.py) | Any computer with Python 3 (stdlib only) | Approval prompts and notices for agents on 127.0.0.1:8773, answered by head gestures and taps from the bridge's `/input` | Draft 0.6, simulator only |
+| [`agent-host/agent_host.py`](agent-host/agent_host.py) | Any computer with Python 3 (stdlib only) | Approval prompts and notices for agents on 127.0.0.1:8773, answered by head gestures and taps from the bridge's `/input`. With `--robot`, `robot.py` shows SIM robot-gate dry-runs for approval and sends a software HOLD (no PL or SIL credit, not an E-stop) | Draft 0.6, simulator only |
 | [`claude-pager/`](claude-pager/README.md) | Any computer with Claude Code and Python 3 (stdlib only) | Claude Code hooks: short Bash permission requests on the glasses through agent-host, a gate-admin guard, and status notices. See [INSTALL.md](claude-pager/INSTALL.md) | Draft 0.6, simulator only |
 
 ## Zero-install browser simulator

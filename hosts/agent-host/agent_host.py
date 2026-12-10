@@ -37,8 +37,9 @@ Rules (docs/PROTOCOL.md draft 0.6 and the W0 interface note):
 
 HOLD here is a software request with no PL or SIL credit. It is not an
 emergency stop and never replaces the hardwired one. This module makes no
-robot-gate calls itself; robot.py (W6) supplies the hold sink and the gate
-pre-check. Every robot card carries SIM and "SIM no hardware".
+robot-gate calls itself. With --robot it loads robot.py (W6), which supplies
+the hold sink, the gate pre-check and `POST /robot/plan`. Every robot card
+carries SIM and "SIM no hardware".
 """
 import argparse
 import collections
@@ -78,6 +79,7 @@ DEDUPE_S = 5.0
 SENSOR_WINDOW_S = 6.0
 MAX_SAMPLES = 600
 WAIT_SLICE_S = 0.1
+ROBOT_PATH = "/robot/plan"
 
 PROMPT_SOURCES = ("claude-pager", "robot")
 NOTIFY_SOURCES = ("claude-notify", "claude-stop", "claude-failure", "claude-see-screen", "robot")
@@ -801,7 +803,8 @@ class Handler(BaseHTTPRequestHandler):
         if self._browser():
             return
         path = urlsplit(self.path).path
-        if path not in ("/prompt", "/notify"):
+        robot = getattr(self.server, "robot", None)
+        if path not in ("/prompt", "/notify") and not (path == ROBOT_PATH and robot is not None):
             self._error(404, "not_found", f"unknown endpoint {path}")
             return
         ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
@@ -824,10 +827,25 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/notify":
                 self._json(200, self.server.core.notify(validate_notify(body)))
+            elif path == ROBOT_PATH:
+                self._robot_plan(robot, body)
             else:
                 self._prompt(validate_prompt(body))
         except RequestError as exc:
             self._error(exc.status, exc.code, exc.message)
+
+    def _robot_plan(self, robot, body):
+        # Only with --robot. The wearer still has to approve the SIM card.
+        try:
+            out = robot.propose(body)
+        except ValueError as exc:  # robot.PlanError
+            raise RequestError(422, "bad_plan", str(exc))
+        if out.get("status") == "busy":
+            raise RequestError(409, "busy", out["reason"])
+        try:
+            self._json(200, out)
+        except OSError:
+            pass
 
     def _prompt(self, req):
         core = self.server.core
@@ -852,17 +870,18 @@ class AgentHostServer(ThreadingHTTPServer):
     allow_reuse_address = True
     address_family = socket.AF_INET
 
-    def __init__(self, address, core):
+    def __init__(self, address, core, robot=None):
         self.core = core
+        self.robot = robot  # robot.RobotPlugin, only with --robot
         self.stopping = threading.Event()
         super().__init__(address, Handler)
 
 
-def make_server(core, host=BIND_HOST, port=BIND_PORT):
+def make_server(core, host=BIND_HOST, port=BIND_PORT, robot=None):
     """The only way to bind. Refuses every address except 127.0.0.1."""
     if host != BIND_HOST:
         raise ValueError("agent-host binds 127.0.0.1 only")
-    return AgentHostServer((BIND_HOST, port), core)
+    return AgentHostServer((BIND_HOST, port), core, robot)
 
 
 # ----- bridge client ------------------------------------------------------------
@@ -958,6 +977,10 @@ def build_parser():
         description="agent-host for the draft 0.6 pager. Binds 127.0.0.1:8773 only.")
     p.add_argument("--bridge", default=DEFAULT_BRIDGE,
                    help="hosts/sim/bridge.py URL, loopback only (default %(default)s)")
+    p.add_argument("--robot", action="store_true",
+                   help="load robot.py: POST /robot/plan and the HOLD sink (SIM only)")
+    p.add_argument("--gate", default="http://127.0.0.1:8785",
+                   help="robot-gate URL for --robot, loopback only (default %(default)s)")
     p.add_argument("-v", "--verbose", action="store_true")
     return p
 
@@ -970,10 +993,19 @@ def main(argv=None):
         output = BridgeOutput(args.bridge)
     except ValueError as exc:
         sys.exit(str(exc))
-    # No hold sink here: robot.py (W6) supplies one. Without it a HOLD shows
-    # HOLD NOT SENT on the glasses and nothing reaches any gate.
+    # The hold sink comes from robot.py, only with --robot. Without it a HOLD
+    # shows HOLD NOT SENT on the glasses and nothing reaches any gate.
     core = AgentHost(output=output)
-    server = make_server(core)
+    plugin = None
+    if args.robot:
+        # robot.py imports agent_host; give it this module, not a second copy.
+        sys.modules.setdefault("agent_host", sys.modules[__name__])
+        import robot  # noqa: E402
+        try:
+            plugin = robot.RobotPlugin(core, robot.GateClient(args.gate)).attach()
+        except ValueError as exc:
+            sys.exit(str(exc))
+    server = make_server(core, robot=plugin)
     stop = threading.Event()
     threading.Thread(target=run_bridge_input, args=(core, args.bridge, stop), daemon=True).start()
 

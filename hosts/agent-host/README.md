@@ -66,9 +66,16 @@ The full shapes are in the W0 interface note that the plan points to.
 
 ## Robot session and HOLD
 
-robot.py (W6) uses `set_robot_state()` (`idle`, `precheck`, `dry_run`,
-`card_shown`, `executing`, `result`) and passes a `hold_sink`. This module
-makes no robot-gate calls itself.
+`agent_host.py` makes no robot-gate calls itself. `robot.py` (W6) is the
+plugin that does, loaded only with `--robot`:
+
+```bash
+python3 hosts/agent-host/agent_host.py --robot   # gate http://127.0.0.1:8785, mode sim only
+```
+
+It uses `set_robot_state()` (`idle`, `precheck`, `dry_run`, `card_shown`,
+`executing`, `result`), records each pre-check with `set_gate()` and is the
+`hold_sink`.
 
 - A robot session is a visible robot prompt or the states `card_shown`
   through `result`. A move is in flight only in `executing`.
@@ -87,6 +94,51 @@ makes no robot-gate calls itself.
 HOLD is a software request with no PL or SIL credit. It is not an emergency
 stop and never replaces the hardwired one.
 
+### robot.py: SIM approve and HOLD
+
+`POST /robot/plan` (only with `--robot`; 404 otherwise) takes a robot-gate
+`IntentPlan` (`goal`, `steps[]` with `name`, `tool`, `target_xyz_m`,
+`force_n`, `velocity_mps`, `postcondition`, `max_retries`) and holds the
+request open until the proposal ends. A field outside that schema is a 422
+and nothing is sent. A second proposal while one runs is a 409.
+
+1. **Pre-check (GET only).** `GET /v1/health` and `GET /v1/bob/status`. The
+   flow stops with an Alert and no POST unless the gate reports `ok`, mode
+   `sim`, `estop_latched` false, `watchdog.is_hardware_estop` false, trust
+   level 0 (`L0_OBSERVE`), `hardware_eligible` false, `hold_latched` false,
+   `is_hardware_estop` false and no `last_move.executed_on_hardware`. A
+   `live` or `hardware_estop_present` field that is ever present and not
+   false also stops it. If the glasses are not live it stops before any
+   gate call: nobody could answer the card.
+2. **Dry-run.** `POST /v1/plan/dry-run`. The body bytes are built once from
+   the schema fields and kept.
+3. **Card.** `SIM MOVE? <hash8>`, `ok:<approved> m:<min_cbf_margin_m>`, the
+   first failure or `steps <checked_steps>`, `SIM no hardware`. A plan the
+   gate did not approve gets a deny-only card (15 s) and is never executed.
+4. **Execute.** Only after an approval inside the TTL, and only if a second
+   pre-check still passes: `POST /v1/plan/execute` with the same bytes. The
+   gate recomputes the plan hash and refuses a plan it did not approve; the
+   plugin also checks that the reply names the approved hash. An edit to the
+   caller's plan after the dry-run is never sent.
+5. **Result.** `GET /v1/health` again; the result card shows the steps done
+   and the gate's message. If the gate no longer says `sim`, an Alert says
+   so. The execute reply has no mode of its own.
+
+The client has an allowlist of exactly five routes (`GET /v1/health`,
+`GET /v1/bob/status`, `POST /v1/plan/dry-run`, `POST /v1/plan/execute`,
+`POST /v1/hold`) and refuses any other before it opens a socket. It sends
+no auth or token header. A 401 stops the flow; it never looks for a token.
+It never arms, promotes or releases, and never clears a HOLD.
+
+The gate's clear token sits in `$XDG_RUNTIME_DIR`, where any process of the
+same user can read it. That this host never releases a HOLD rests on code
+discipline, checked by a grep test, not on a permission boundary. Running
+agent-host as a separate user would make it a boundary (decision E5).
+
+The approved-plan map in robot-gate 0.7.3 never expires and is not
+one-shot, so the plugin dry-runs right before the card and executes only
+inside that prompt's TTL.
+
 ## Tests
 
 `tests/test_agent_host.py` (stdlib `unittest`, run by `sh tests/run_all.sh`)
@@ -95,3 +147,16 @@ nods with no prompt or before 1 s, a nod with no second input, stale
 sensors, TTL and old prompt ids, shakes outside a robot session, link loss
 with and without a move in flight, and the HTTP refusals. The hold sink is a
 stub; no test reaches a gate, the bridge or BLE hardware.
+
+`tests/test_robot.py` runs robot.py against a stub gate on a free loopback
+port, never the real one. It covers: every pre-check field stopping the flow
+before any POST; the exact call order of an approved move with identical
+dry-run and execute bodies; a wearer DENY, a TTL and a gate dry-run DENY
+moving nothing; a plan edited after approval never being sent; a hash
+mismatch; HOLD going out before its alert, confirmed only on
+`hold_latched: true`; no HOLD with only the card up; a refused route list
+and plan-field list; and grep tests that the source never reads the clear
+token, never names a forbidden route or flag, and never reads the
+environment or a file. Each test also checks that the stub saw only
+allowlisted routes, no auth or token header and no field outside the plan
+schema.

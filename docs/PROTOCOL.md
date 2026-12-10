@@ -413,6 +413,12 @@ through the gesture detector. `tests/test_agent_host.py` covers the
 agent-host daemon (`hosts/agent-host/`): the 127.0.0.1:8773 bind, the FIFO
 long-poll queue, approval timing, stale sensors, TTL and old prompt ids, and
 HOLD only during a robot move in flight (stub hold sink, no gate).
+`tests/test_robot.py` covers the agent-host robot plugin
+(`hosts/agent-host/robot.py`) against a stub gate only: the sim and L0
+pre-check stopping the flow before any POST, dry-run then execute with the
+same plan bytes, no move on a wearer DENY, a TTL or a gate DENY, HOLD sent
+before its alert, and grep tests that no forbidden route, flag or clear
+token appears in the source.
 `tests/test_claude_pager.py` covers the Claude Code hooks
 (`hosts/claude-pager/`): the exact hook JSON, gate-admin requests denied
 even when the wearer nods, no decision when the glasses are not live, and
