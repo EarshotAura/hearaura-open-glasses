@@ -15,6 +15,11 @@ Rules (PLAN W2 and docs/PROTOCOL.md, draft 0.6):
   `APPROVE ... nod` events), because one physical nod can arrive both ways. Only nods that start
   after the prompt has been on screen for 1 s count. One input alone never
   approves.
+- Glasses with no head motion (About `motion: false`, for example the Even
+  Realities G2 through hosts/even-g2) approve with one deliberate double
+  tap, `APPROVE ... double`, with the prompt on screen for at least 1 s.
+  Their HOLD is `HOLD 0 <seq> swipe`. Neither modifier comes from glasses
+  that report head motion.
 - HOLD is a double shake: two shakes, each with at least 3 fast yaw
   reversals and at least 25 degrees of yaw span, the second finishing within
   2 s of the first. It is reported only when `robot_session` is true (a robot
@@ -68,14 +73,14 @@ class Thresholds:
 
 DEFAULT = Thresholds()
 
-APPROVE_MODIFIERS = ("tap", "nod")
-HOLD_MODIFIERS = ("long", "triple")
+APPROVE_MODIFIERS = ("tap", "nod", "double")
+HOLD_MODIFIERS = ("long", "triple", "swipe")
 
 
 @dataclass(frozen=True)
 class Result:
     action: object = None          # "approve", "hold" or None
-    gesture: object = None         # "nod+tap", "nod+nod", "shake+shake", "long", "triple"
+    gesture: object = None         # "nod+tap", "nod+nod", "double_tap", "shake+shake", "long", "triple", "swipe"
     at: object = None              # time of the deciding input, seconds
     nods: tuple = ()               # (start_s, end_s) of every nod found
     shakes: tuple = ()             # completion time of every shake found
@@ -248,6 +253,7 @@ def detect(samples, *, inputs=(), prompt_shown_at=None, robot_session=False,
 
     nod_times = []   # (start, end) for nods that may count
     taps = []
+    doubles = []     # double taps from glasses with no head motion
     hold_events = []
     for inp in inputs:
         t, verb, modifier = _input_fields(inp)
@@ -255,6 +261,8 @@ def detect(samples, *, inputs=(), prompt_shown_at=None, robot_session=False,
             nod_times.append((t, t))
         elif verb == "APPROVE" and modifier == "tap":
             taps.append(t)
+        elif verb == "APPROVE" and modifier == "double":
+            doubles.append(t)
         elif verb == "HOLD" and modifier == "shake":
             shakes.append(t)
         elif verb == "HOLD" and modifier in HOLD_MODIFIERS:
@@ -281,6 +289,9 @@ def detect(samples, *, inputs=(), prompt_shown_at=None, robot_session=False,
                 if tap >= max(end, floor) and tap - end <= th.pair_window_s:
                     approvals.append((tap, "nod+tap"))
                     break
+        # A double tap is two taps the glasses already paired: one deliberate
+        # gesture, counted only once the prompt has been up for 1 s.
+        approvals.extend((t, "double_tap") for t in doubles if t >= floor)
     approvals.sort()
 
     holds = []

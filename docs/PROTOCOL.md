@@ -328,13 +328,13 @@ yet; the simulator's About lists kinds 1 to 7:
 | `link` | The version of this document the glasses follow |
 | `firmware` | The glasses' own program version, for people to read |
 | `screen` | Width and height in pixels of a screen on the glasses, or `null` |
-| `motion` | Whether sensor reports carry real head direction |
+| `motion` | Whether sensor reports carry real head direction. `false` (draft 0.6): the host keeps the link live from a bridge heartbeat instead of Sensors, and no nod or shake is possible (for example the Even Realities G2 through `hosts/even-g2/`) |
 | `mics` | `none`, `pair`, `row`, `corners` or `strip` |
 | `camera` | Whether there is a camera |
 | `kinds` | The caption kinds the glasses understand |
 | `ai` | What the glasses work out by themselves. Today: `voice-direction`, `face-distance`. New names may appear; ignore ones you do not know |
 | `events` | Draft 0.6. The Events `event_kind` values these glasses send (`1` sound, `2` input, `3` gesture). Missing means none |
-| `inputs` | Draft 0.6. The Events modifiers these glasses can produce: `tap`, `long`, `triple`, `nod`, `shake`. Missing means none. New names may appear; ignore ones you do not know |
+| `inputs` | Draft 0.6. The Events modifiers these glasses can produce: `tap`, `long`, `triple`, `double`, `swipe`, `nod`, `shake`. Missing means none. New names may appear; ignore ones you do not know |
 
 Glasses without About are treated as understanding kinds 1 to 3. Hosts
 ignore any About field they do not know.
@@ -355,7 +355,7 @@ simulators follow it. No firmware sends Events yet.
 | `event_kind` | Name | Label |
 |---|---|---|
 | 1 | sound | Free text, for example a sound the board has learned. Not pager input |
-| 2 | input | Pager grammar below, modifiers `tap`, `long`, `triple` |
+| 2 | input | Pager grammar below, modifiers `tap`, `long`, `triple`, and `double`, `swipe` from glasses with no head motion |
 | 3 | gesture | Pager grammar below, modifiers `nod`, `shake` |
 | 0, 4 to 255 | | Ignored |
 
@@ -366,7 +366,7 @@ label     = verb SP prompt_id SP seq [SP modifier]
 verb      = "APPROVE" / "DENY" / "HOLD"
 prompt_id = 1*3DIGIT   ; 0..255. HOLD must use 0; APPROVE and DENY must use 1..255
 seq       = 1*5DIGIT   ; 0..65535, per connection, +1 per event, wraps to 0
-modifier  = "tap" / "long" / "triple" / "nod" / "shake"
+modifier  = "tap" / "long" / "triple" / "double" / "swipe" / "nod" / "shake"
 ```
 
 Examples: `APPROVE 7 12 tap`, `APPROVE 7 13 nod`, `DENY 7 14 tap`,
@@ -388,9 +388,14 @@ What the words mean (the host applies these; the glasses only report):
   A host approves only after a nod plus a second input (a tap, or a second
   nod within 2 s), with the prompt on screen for at least 1 s and the
   `prompt_id` still the visible one. `APPROVE` with no modifier is ignored.
+  Glasses whose About says `motion: false` cannot nod; for them one
+  `APPROVE ... double` (a double tap the glasses already paired) approves,
+  with the same 1 s on screen and visible `prompt_id`. Hosts ignore
+  `double` and `swipe` unless About lists them in `inputs`.
 - `DENY` denies the visible prompt when `prompt_id` matches. One input is
   enough to deny.
-- `HOLD` asks the host to stop a robot move it has in flight. It is separate
+- `HOLD` asks the host to stop a robot move it has in flight. Glasses
+  without head motion send `HOLD 0 <seq> swipe`. It is separate
   from DENY: a DENY never becomes a HOLD, and a HOLD never answers a prompt.
   A host acts on HOLD only while a robot move is in flight. A HOLD request is
   a software request with no PL or SIL credit. It is not an emergency stop

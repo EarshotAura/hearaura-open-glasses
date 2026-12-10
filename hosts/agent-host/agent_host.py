@@ -315,6 +315,7 @@ class AgentHost:
         self.about = None
         self.kinds = {1, 2, 3}
         self.samples = collections.deque(maxlen=MAX_SAMPLES)  # (t, yaw_deg, pitch_deg)
+        self.beats = collections.deque(maxlen=MAX_SAMPLES)  # link heartbeats, glasses without motion
         self.queue = collections.deque()  # waiting, not yet drawn
         self.visible = None
         self.notes = collections.deque(maxlen=MAX_PENDING_NOTES)
@@ -355,6 +356,22 @@ class AgentHost:
             self._flush_reset()
             self._advance(self.clock())
 
+    def on_heartbeat(self):
+        """A link heartbeat from glasses that report no head motion (About
+        `motion: false`). It keeps them live the way Sensors do for the rest.
+        It shows the link is up, not that the glasses are on someone's head."""
+        holds = []
+        with self._lock:
+            now = self.clock()
+            if self.link != "live" or self._has_motion():
+                return
+            if self.beats and now <= self.beats[-1]:
+                now = self.beats[-1] + 1e-6
+            self.beats.append(now)
+            holds = self._tick(now)
+            holds += self._evaluate(now)
+        self._run_holds(holds)
+
     def on_sensors(self, yaw_deg, pitch_deg):
         holds = []
         with self._lock:
@@ -389,7 +406,7 @@ class AgentHost:
             holds = self._tick(now)
             verb, modifier = dec["verb"], dec["modifier"]
             if verb == "HOLD":
-                if modifier in ("long", "triple", "shake"):
+                if modifier in ("long", "triple", "shake", "swipe"):
                     self.hold_inputs.append((now, "HOLD", modifier))
             else:
                 v = self.visible
@@ -402,7 +419,7 @@ class AgentHost:
                     log.info("dropped %s for prompt %s: nonce_mismatch", verb, dec["prompt_id"])
                 elif verb == "DENY":
                     self._end(v, "deny", "denied", now, gesture=modifier or "deny")
-                elif modifier in ("tap", "nod"):
+                elif modifier in ("tap", "nod", "double"):
                     v.inputs.append((now, "APPROVE", modifier))
             holds += self._evaluate(now)
         self._run_holds(holds)
@@ -498,6 +515,7 @@ class AgentHost:
                 "kinds": sorted(self.kinds),
                 "prompt_mode": send.prompt_mode(self.kinds),
                 "sensors_fresh": self._fresh(now),
+                "liveness": "sensors" if self._has_motion() else "heartbeat",
                 "sensors_age_ms": None if age is None else int(age * 1000),
                 "sensor_rate_hz": None if rate is None else round(rate, 2),
                 "queue_depth": len(self.queue) + (1 if v else 0),
@@ -530,11 +548,12 @@ class AgentHost:
 
     def _on_connect(self, now, transport):
         self.link = "live"
-        self.transport = transport if transport in ("ble", "sim") else "none"
+        self.transport = transport if transport in ("ble", "sim", "g2") else "none"
         self.next_id = 1
         self.recent_ids.clear()
         self.seen_seq.clear()
         self.samples.clear()
+        self.beats.clear()
         self.hold_inputs.clear()
         self.paused = False
         self._stale_hold_sent = False
@@ -569,14 +588,25 @@ class AgentHost:
         while self.queue:
             self._end(self.queue[0], "deny", reason, now, advance=False)
 
+    def _has_motion(self):
+        """False only when About says `motion: false` (heartbeat liveness)."""
+        return not (isinstance(self.about, dict) and self.about.get("motion") is False)
+
+    def _times(self):
+        """Liveness timestamps: Sensors samples, or heartbeats without motion."""
+        if self._has_motion():
+            return [s[0] for s in self.samples]
+        return list(self.beats)
+
     def _sensors_age(self, now):
-        return None if not self.samples else max(0.0, now - self.samples[-1][0])
+        times = self._times()
+        return None if not times else max(0.0, now - times[-1])
 
     def _rate(self):
-        recent = list(self.samples)[-20:]
+        recent = self._times()[-20:]
         if len(recent) < 2:
             return None
-        span = recent[-1][0] - recent[0][0]
+        span = recent[-1] - recent[0]
         return (len(recent) - 1) / span if span > 0 else None
 
     def _fresh(self, now):
@@ -620,7 +650,7 @@ class AgentHost:
                 holds.append("glasses_sensors_stale")
             if self.visible is not None or self.queue:
                 self._end_all("stale_sensors", now)
-            if not self.paused and self.samples:
+            if not self.paused and (self.samples or self.beats):
                 self.paused = True
                 self._send(card_frames(SLOT_STATUS, ["PAUSED", "sensors stale"], 0, self.kinds))
         elif self.paused and self._fresh(now):
@@ -980,6 +1010,8 @@ def dispatch(core, name, data):
         core.on_link(d["state"], d.get("transport", "none"))
     elif name == "about":
         core.on_about(d.get("about"))
+    elif name == "heartbeat":
+        core.on_heartbeat()
     elif name == "sensors" and _is_int(d.get("yaw_cd")) and _is_int(d.get("pitch_cd")):
         core.on_sensors(d["yaw_cd"] / 100.0, d["pitch_cd"] / 100.0)
     elif name == "event" and _is_int(d.get("event_kind")) and isinstance(d.get("label"), str):

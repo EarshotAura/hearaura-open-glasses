@@ -504,7 +504,9 @@ EVENT_SOUND, EVENT_INPUT, EVENT_GESTURE = 1, 2, 3
 EVENT_LABEL_MAX = 48
 EVENT_VERBS = ("APPROVE", "DENY", "HOLD")
 EVENT_MODIFIERS = {
-    EVENT_INPUT: ("tap", "long", "triple"),
+    # "double" and "swipe" come from glasses with taps but no head motion
+    # (Even Realities G2 through hosts/even-g2); see docs/PROTOCOL.md.
+    EVENT_INPUT: ("tap", "long", "triple", "double", "swipe"),
     EVENT_GESTURE: ("nod", "shake"),
 }
 
