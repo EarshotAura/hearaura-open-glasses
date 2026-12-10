@@ -49,6 +49,6 @@
   "eye",
   "wear"
  ],
- "notes": "Balanced daily/studio single-color XR build ($119.75 DigiKey electronics + ~$35 optics). Swap oled-112-sh1107 (128x128) for oled-096-stemma (128x64) if you want zero firmware changes. Full wiring and DigiKey Fast Add CSV in docs/PINOUTS.md and docs/SINGLE-COLOR-XR-BUILD-GUIDES.md.",
+ "notes": "Balanced daily/studio single-color XR build ($120.75 DigiKey electronics + ~$35 optics). Swap oled-112-sh1107 (128x128) for oled-096-stemma (128x64) if you want zero firmware changes. Full wiring and DigiKey Fast Add CSV in docs/PINOUTS.md and docs/SINGLE-COLOR-XR-BUILD-GUIDES.md.",
  "builds": []
 }

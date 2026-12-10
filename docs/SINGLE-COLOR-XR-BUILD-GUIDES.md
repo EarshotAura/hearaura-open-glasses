@@ -11,8 +11,8 @@ See [`PINOUTS.md`](PINOUTS.md) for the exact zero-conflict XIAO ESP32-S3 pinout,
 | Tier | Recipe ID | DigiKey Electronics | Optics Add-On | Key Capabilities | Best For |
 |---|---|---:|---:|---|---|
 | **Tier 1: Slim Daily** | [`single-color-xr-slim`](../recipes/single-color-xr-slim/recipe.json) | `~$83.51` | `~$35` | `0.91"` `128x32` OLED, camera-free XIAO ESP32-S3, BNO085, 2x SPH0645 stereo DOA, temple capacitive tap, 4 to 5 hr battery | Lightest everyday captions frame |
-| **Tier 2: Studio Balanced** | [`single-color-xr-studio`](../recipes/single-color-xr-studio/recipe.json) | `~$119.75` | `~$35` | `1.12"` `128x128` OLED, XIAO Sense camera (face height/distance), BNO085, 2x ICS-43434 (`65 dB` SNR), DRV2605L silent haptics, MAX17048 BLE battery %, temple tap | Best overall daily + developer prototype |
-| **Tier 3: Higher-End Pro 360** | [`single-color-xr-pro`](../recipes/single-color-xr-pro/recipe.json) | `~$137.65` | `~$35` DIY / `~$250` Lab / `~$300` Waveguide | Everything in Studio **plus 4x ICS-43434 quad-mic 360-degree rectangle** (resolves ahead vs. behind) + optional dual display (`128x128` SH1107 or plug-and-play `128x64` SSD1306) | Flagship home XR bench & R&D rig |
+| **Tier 2: Studio Balanced** | [`single-color-xr-studio`](../recipes/single-color-xr-studio/recipe.json) | `~$120.75` | `~$35` | `1.12"` `128x128` OLED, XIAO Sense camera (face height/distance), BNO085, 2x ICS-43434 (`65 dB` SNR), DRV2605L silent haptics, MAX17048 BLE battery %, temple tap | Best overall daily + developer prototype |
+| **Tier 3: Higher-End Pro 360** | [`single-color-xr-pro`](../recipes/single-color-xr-pro/recipe.json) | `~$138.65` | `~$35` DIY / `~$250` Lab / `~$300` Waveguide | Everything in Studio **plus 4x ICS-43434 quad-mic 360-degree rectangle** (resolves ahead vs. behind) + optional dual display (`128x128` SH1107 or plug-and-play `128x64` SSD1306) | Flagship home XR bench & R&D rig |
 
 ---
 
@@ -78,7 +78,7 @@ See [`PINOUTS.md`](PINOUTS.md) for the exact zero-conflict XIAO ESP32-S3 pinout,
 1,1528-2692-ND
 ```
 
-### Tier 2: Studio Balanced (`~$119.75`)
+### Tier 2: Studio Balanced (`~$120.75`)
 ```csv
 1,1597-113991115-ND
 1,1528-5297-ND
@@ -98,7 +98,7 @@ See [`PINOUTS.md`](PINOUTS.md) for the exact zero-conflict XIAO ESP32-S3 pinout,
 1,1528-2692-ND
 ```
 
-### Tier 3: Higher-End Pro 360 (`~$137.65`)
+### Tier 3: Higher-End Pro 360 (`~$138.65`)
 ```csv
 1,1597-113991115-ND
 1,1528-5297-ND

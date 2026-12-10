@@ -18,7 +18,7 @@
      "mpn": "113991115",
      "url": "https://www.digikey.com/en/products/filter?keywords=1597-113991115-ND",
      "price": 17.38,
-     "stock": true,
+     "stock": false,
      "checked": "2026-12-10"
     },
     {
@@ -568,16 +568,16 @@
    ]
   },
   "jst-ph-breakout": {
-   "name": "Adafruit JST-PH 2-Pin Right-Angle Breakout",
-   "what": "Optional quick-disconnect battery tap for clean servicing inside a 3D-printed temple pod (DigiKey 1528-1862-ND).",
-   "price": 2,
+   "name": "Adafruit JST-PH 2-Pin Right-Angle Breakout with Built-In Slide Switch (MPN 1863)",
+   "what": "Quick-disconnect JST-PH battery breakout with an integrated ON/OFF slide switch for clean servicing inside a 3D-printed temple pod (DigiKey 1528-1862-ND).",
+   "price": 3,
    "buy": [
     {
      "shop": "DigiKey",
      "part": "1528-1862-ND",
-     "mpn": "1862",
+     "mpn": "1863",
      "url": "https://www.digikey.com/en/products/filter?keywords=1528-1862-ND",
-     "price": 1.5,
+     "price": 2.5,
      "stock": true,
      "checked": "2026-12-10"
     }
@@ -1040,7 +1040,7 @@
     "eye",
     "wear"
    ],
-   "notes": "Higher-end DigiKey build ($137.65 electronics cart with quad ICS-43434 65 dB mics for full 360-degree ahead/behind DOA + 128x128 OLED + haptics + fuel gauge + touch). Pair with ~$35 DIY optics, ~$250 Edmund Optics lab glass, or a future JBD 0.13\" MicroLED waveguide engine. See docs/PINOUTS.md and docs/SINGLE-COLOR-XR-BUILD-GUIDES.md.",
+   "notes": "Higher-end DigiKey build ($138.65 electronics cart with quad ICS-43434 65 dB mics for full 360-degree ahead/behind DOA + 128x128 OLED + haptics + fuel gauge + touch). Pair with ~$35 DIY optics, ~$250 Edmund Optics lab glass, or a future JBD 0.13\" MicroLED waveguide engine. See docs/PINOUTS.md and docs/SINGLE-COLOR-XR-BUILD-GUIDES.md.",
    "builds": []
   },
   {
@@ -1143,7 +1143,7 @@
     "eye",
     "wear"
    ],
-   "notes": "Balanced daily/studio single-color XR build ($119.75 DigiKey electronics + ~$35 optics). Swap oled-112-sh1107 (128x128) for oled-096-stemma (128x64) if you want zero firmware changes. Full wiring and DigiKey Fast Add CSV in docs/PINOUTS.md and docs/SINGLE-COLOR-XR-BUILD-GUIDES.md.",
+   "notes": "Balanced daily/studio single-color XR build ($120.75 DigiKey electronics + ~$35 optics). Swap oled-112-sh1107 (128x128) for oled-096-stemma (128x64) if you want zero firmware changes. Full wiring and DigiKey Fast Add CSV in docs/PINOUTS.md and docs/SINGLE-COLOR-XR-BUILD-GUIDES.md.",
    "builds": []
   },
   {
