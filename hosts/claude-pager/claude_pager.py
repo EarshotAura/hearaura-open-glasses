@@ -215,6 +215,25 @@ def cwd_base(cwd):
     return os.path.basename(stripped)
 
 
+CWD_MIN_SHOWN = 8  # fewest folder-name characters a cut marker may show
+
+
+def cwd_marker(base, room):
+    """`cwd:<base>` in at most `room` characters, or None.
+
+    A name that does not fit is cut and ends in `~`, so the wearer can see it
+    was cut. A name that already holds a `~`, or a cut that would leave fewer
+    than CWD_MIN_SHOWN characters of it, gives None (SEE SCREEN instead).
+    """
+    marker = f"cwd:{base}"
+    if len(marker) <= room:
+        return marker
+    shown = room - len("cwd:") - 1
+    if "~" in base or shown < CWD_MIN_SHOWN:
+        return None
+    return f"cwd:{base[:shown]}~"
+
+
 def prompt_card(event):
     """(title, lines) for an approvable request, or (None, why) when it is not.
 
@@ -222,7 +241,8 @@ def prompt_card(event):
     newline, at most 42 characters) plus a `cwd:<dir>` marker fit the card
     exactly as typed. Row 4 is the host's (TERMINAL ALSO LIVE), so the
     command gets rows 2 and 3. A command that fits row 2 puts the cwd marker
-    on row 3; a longer one puts it in the title. Nothing is ever cut.
+    on row 3; a longer one puts it in the title. The command is never cut.
+    A folder name too long for its row is cut and ends in `~` (cwd_marker).
     """
     if event.get("tool_name") != "Bash":
         return None, "not Bash"
@@ -241,14 +261,15 @@ def prompt_card(event):
     base = cwd_base(event.get("cwd"))
     if not base or not _PRINTABLE.match(base):
         return None, "cwd not shown"
-    marker = f"cwd:{base}"
-    if len(cmd) <= LINE_MAX and len(marker) <= LINE_MAX:
-        return f"BASH {label}", [cmd, marker]
-    title = f"{label} {marker}"
-    if len(title) > LINE_MAX:
-        return None, "cwd name too long"
     if len(cmd) <= LINE_MAX:
-        return title, [cmd]
+        marker = cwd_marker(base, LINE_MAX)
+        if marker is None:
+            return None, "cwd name too long"
+        return f"BASH {label}", [cmd, marker]
+    marker = cwd_marker(base, LINE_MAX - len(label) - 1)
+    if marker is None:
+        return None, "cwd name too long"
+    title = f"{label} {marker}"
     if cmd[LINE_MAX - 1] == " " or cmd[LINE_MAX] == " ":
         # A space at the row break would read the same as no space (row 2
         # padded, or row 3 starting blank), so the wearer could not tell

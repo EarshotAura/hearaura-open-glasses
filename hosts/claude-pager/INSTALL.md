@@ -66,8 +66,8 @@ The first interactive start in a new folder asks you to trust it.
 
 ## 5. What to expect
 
-- A short Bash command (at most 42 characters, plus a `cwd:` marker that
-  fits) shows on the glasses with `TERMINAL ALSO LIVE`. Nod, then tap
+- A short Bash command (at most 42 characters, plus a `cwd:` marker; a long
+  folder name is cut and ends in `~`) shows on the glasses with `TERMINAL ALSO LIVE`. Nod, then tap
   within 2 s, at least 1 s after it appears, to allow. The terminal dialog
   may also be live; answer on either side.
 - Long commands and other tools show a `SEE SCREEN` card and are answered

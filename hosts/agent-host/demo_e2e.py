@@ -559,8 +559,10 @@ def step_real_move(rep, wearer, host, frames, relay, before):
     health, status_after = real_gate_snapshot()
     rep.say(f"  after: {summary(health, status_after)}")
     lm = status_after.get("last_move")
-    rep.check(isinstance(lm, dict) and lm.get("executed_on_hardware") is False,
-              "GET /v1/bob/status last_move.executed_on_hardware is false")
+    # No last_move at all (a freshly started gate) means nothing was recorded
+    # on hardware either; a recorded move must say executed_on_hardware false.
+    rep.check(lm is None or (isinstance(lm, dict) and lm.get("executed_on_hardware") is False),
+              "GET /v1/bob/status shows no move on hardware (last_move absent or executed_on_hardware false)")
     rep.say("  note: the plan/execute reply has no mode or executed_on_hardware field. Both come from"
             " GETs made after the call.")
     rep.say(f"  last_move unchanged by plan/execute: {lm == before.get('last_move')} (plan/execute"
