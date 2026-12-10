@@ -70,6 +70,32 @@ class Concepts(unittest.TestCase):
             self.assertFalse(any(w in part for w in ("electrode", "eeg", "emg", "biopotential")),
                              f"parts.json still sells a skin-electrode part: {part}")
 
+    def test_every_concept_is_text_only_on_the_guide(self):
+        # The guide data (recipes/index.json, served as the guide's recipes.json)
+        # carries no concept parts lists; they live in docs/rd-concepts/.
+        for recipe in index()["recipes"]:
+            if recipe.get("kind") == "concept":
+                self.assertEqual(recipe["parts"] + recipe["optional"], [], f"{recipe['id']} lists parts")
+
+    def test_every_part_on_the_guide_belongs_to_a_build(self):
+        used = set()
+        for recipe in index()["recipes"]:
+            if recipe.get("kind") == "build":
+                used.update(recipe["parts"] + recipe["optional"])
+        self.assertEqual(sorted(set(index()["parts"]) - used), [], "parts only an R&D concept uses")
+
+    def test_concept_parts_are_kept_in_docs_with_the_label(self):
+        kept = json.loads((ROOT / "docs" / "rd-concepts" / "concept-parts.json").read_text())
+        self.assertIn("R&D Concepts", kept["label"])
+        self.assertIn("not for building", kept["label"])
+        known = set(kept["parts"]) | set(index()["parts"])
+        for rid, entry in kept["recipes"].items():
+            self.assertIn(rid, CONCEPTS - ELECTRODES)
+            self.assertIn("(R&D concept", entry["name"])
+            self.assertTrue(entry["parts"], rid)
+            for part in entry["parts"] + entry["optional"]:
+                self.assertIn(part, known, f"{rid}: {part} has no entry")
+
     def test_some_recipes_remain_buildable(self):
         self.assertGreater(sum(buildable(r) for r in index()["recipes"]), 0)
 
@@ -108,6 +134,11 @@ class Checker(unittest.TestCase):
         run = self.mutate("biosignal-16ch-concept", lambda r: r.update(parts=["xiao-sense"]))
         self.assertEqual(run.returncode, 1)
         self.assertIn("text only", run.stdout)
+
+    def test_concept_with_parts_is_refused(self):
+        run = self.mutate("workplace-construction-hardhat", lambda r: r.update(parts=["bno085"]))
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("a concept is text only", run.stdout)
 
     def test_missing_kind_is_refused(self):
         run = self.mutate("screen-only", lambda r: r.pop("kind"))

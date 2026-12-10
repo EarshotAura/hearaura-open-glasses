@@ -12,8 +12,10 @@
 >   robot's own gate reports. robot-gate is a software check with no PL or
 >   SIL credit. It never replaces a hardwired emergency stop within reach.
 > - The guide at https://hearaura.app/build-glasses/ does not offer these
->   under "Build this". It lists them only under "R&D Concepts", with a
->   link here.
+>   under "Build this". It lists them only under "R&D Concepts", by name and
+>   summary, with a link here. Their recipe files carry no parts: the rough
+>   parts lists are kept here, in
+>   [`rd-concepts/concept-parts.json`](rd-concepts/concept-parts.json).
 
 If you want to build something, start with a recipe the guide offers. Those
 are designed with lessons and checks, and the firmware is written for them
@@ -26,8 +28,8 @@ A concept moves to the build path only after someone has built one of the
 tested recipes, sent a build report, and then built and reported the
 concept itself as a research build. At that point it gets
 `"kind": "build"`, lessons, and a plain list of what was and was not
-checked. Until then `scripts/check.py` refuses a concept that has lessons,
-and refuses a concept name that does not say "(R&D concept".
+checked. Until then `scripts/check.py` refuses a concept that has lessons
+or parts, and refuses a concept name that does not say "(R&D concept".
 
 ## Display concepts
 

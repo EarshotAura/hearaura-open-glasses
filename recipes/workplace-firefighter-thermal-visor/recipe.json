@@ -13,35 +13,9 @@
   "voice-direction",
   "distance"
  ],
- "parts": [
-  "xiao-plain",
-  "oled-127-rgb-ssd1351",
-  "bno085",
-  "mux-pca9548a",
-  "gpio-aw9523",
-  "thermal-mlx90640",
-  "gas-scd41-co2",
-  "env-bme688-voc",
-  "accel-adxl375-200g",
-  "lora-rfm95w-915",
-  "mics-ics43434-pair",
-  "switch-jack-35mm",
-  "haptic-drv2605l",
-  "haptic-motor",
-  "lipo-1200-protected",
-  "fuel-gauge-max17048",
-  "jst-ph-pigtail",
-  "jst-ph-breakout",
-  "stemma-cables-kit",
-  "silicone-ribbon-30awg",
-  "optics-lab-edmund",
-  "mirror"
- ],
- "optional": [
-  "tof-vl53l5cx-8x8",
-  "uwb-dwm3000evb"
- ],
+ "parts": [],
+ "optional": [],
  "lessons": [],
- "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. Not firefighting or rescue equipment. Never take it into fire, smoke, hazardous air or an explosive atmosphere, and never use it in place of a thermal imaging camera, a gas meter or a PASS device. The battery and printed parts are ordinary hobby parts. Notes are in docs/rd-concepts/WORKPLACE-HELMETS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
+ "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. Not firefighting or rescue equipment. Never take it into fire, smoke, hazardous air or an explosive atmosphere, and never use it in place of a thermal imaging camera, a gas meter or a PASS device. The battery and printed parts are ordinary hobby parts. Notes are in docs/rd-concepts/WORKPLACE-HELMETS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md. The parts list is kept with the R&D concepts in docs/rd-concepts/concept-parts.json, not on the build guide.",
  "builds": []
 }

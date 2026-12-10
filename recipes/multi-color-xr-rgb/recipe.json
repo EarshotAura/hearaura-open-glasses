@@ -13,34 +13,9 @@
   "voice-direction",
   "distance"
  ],
- "parts": [
-  "xiao-sense",
-  "oled-127-rgb-ssd1351",
-  "bno085",
-  "mics-ics43434-pair",
-  "touch-at42qt1010",
-  "haptic-drv2605l",
-  "haptic-motor",
-  "gpio-aw9523",
-  "lipo-400-protected",
-  "fuel-gauge-max17048",
-  "jst-ph-pigtail",
-  "jst-ph-breakout",
-  "slide-switch-eg1218",
-  "stemma-cables-kit",
-  "silicone-ribbon-30awg",
-  "optics-lab-edmund",
-  "mirror",
-  "frames"
- ],
- "optional": [
-  "xiao-plain",
-  "oled-096-rgb-ssd1331",
-  "oled-150-rgb-ssd1351",
-  "lens",
-  "beam-splitter"
- ],
+ "parts": [],
+ "optional": [],
  "lessons": [],
- "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. The firmware has no driver for this color screen. Parts and wiring notes are in docs/rd-concepts/DISPLAY-VARIANTS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
+ "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. The firmware has no driver for this color screen. Parts and wiring notes are in docs/rd-concepts/DISPLAY-VARIANTS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md. The parts list is kept with the R&D concepts in docs/rd-concepts/concept-parts.json, not on the build guide.",
  "builds": []
 }

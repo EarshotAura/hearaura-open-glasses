@@ -13,37 +13,9 @@
   "voice-direction",
   "distance"
  ],
- "parts": [
-  "xiao-plain",
-  "oled-127-rgb-ssd1351",
-  "bno085",
-  "mux-pca9548a",
-  "gpio-aw9523",
-  "tof-vl53l1x",
-  "accel-adxl375-200g",
-  "gas-sgp41-nox-voc",
-  "lux-veml7700-sun",
-  "lora-rfm95w-915",
-  "mics-ics43434-pair",
-  "switch-jack-35mm",
-  "haptic-drv2605l",
-  "haptic-motor",
-  "lipo-1200-protected",
-  "fuel-gauge-max17048",
-  "jst-ph-pigtail",
-  "jst-ph-breakout",
-  "stemma-cables-kit",
-  "silicone-ribbon-30awg",
-  "optics-lab-edmund",
-  "mirror"
- ],
- "optional": [
-  "oled-112-sh1107",
-  "green-filter-gel",
-  "uwb-dwm3000evb",
-  "gnss-pa1010d"
- ],
+ "parts": [],
+ "optional": [],
  "lessons": [],
- "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. It is not protective equipment, not a gas detector and not a fall detector, and it must never be relied on to warn anyone. Never drill, heat or glue a hard hat. Any robot status it shows is display only: robot-gate is a software check with no PL or SIL credit, and it never replaces a hardwired emergency stop. Notes are in docs/rd-concepts/WORKPLACE-HELMETS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
+ "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. It is not protective equipment, not a gas detector and not a fall detector, and it must never be relied on to warn anyone. Never drill, heat or glue a hard hat. Any robot status it shows is display only: robot-gate is a software check with no PL or SIL credit, and it never replaces a hardwired emergency stop. Notes are in docs/rd-concepts/WORKPLACE-HELMETS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md. The parts list is kept with the R&D concepts in docs/rd-concepts/concept-parts.json, not on the build guide.",
  "builds": []
 }

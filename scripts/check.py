@@ -61,6 +61,9 @@ def main():
                 say(f"a concept's name must say \"{CONCEPT_LABEL})\" so nobody mistakes it for a build")
             if recipe.get("status") in ("partly built", "built"):
                 say("a concept with a build report is a build: make it \"kind\": \"build\" and add its lessons")
+            if recipe.get("parts") or recipe.get("optional"):
+                say("a concept is text only on the guide: \"parts\" and \"optional\" must be empty "
+                    "(keep its parts list in docs/rd-concepts/concept-parts.json)")
         if recipe.get("electrodes") is True:
             if recipe.get("kind") != "concept":
                 say("a recipe with skin electrodes can only be a concept")

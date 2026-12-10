@@ -13,35 +13,9 @@
   "voice-direction",
   "distance"
  ],
- "parts": [
-  "xiao-plain",
-  "oled-127-rgb-ssd1351",
-  "bno085",
-  "mux-pca9548a",
-  "gpio-aw9523",
-  "thermal-amg8833",
-  "env-bme688-voc",
-  "tof-vl53l1x",
-  "mics-ics43434-pair",
-  "switch-jack-35mm",
-  "touch-at42qt1010",
-  "haptic-drv2605l",
-  "haptic-motor",
-  "lipo-1200-protected",
-  "fuel-gauge-max17048",
-  "jst-ph-pigtail",
-  "jst-ph-breakout",
-  "stemma-cables-kit",
-  "silicone-ribbon-30awg",
-  "optics-lab-edmund",
-  "mirror"
- ],
- "optional": [
-  "thermal-mlx90640",
-  "uwb-dwm3000evb",
-  "oled-112-sh1107"
- ],
+ "parts": [],
+ "optional": [],
  "lessons": [],
- "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. It is not safety equipment, the thermal and air readings are hobby-sensor numbers, not measurements to act on, and it never replaces door interlocks, light curtains or a hardwired emergency stop. robot-gate is a software check with no PL or SIL credit. Notes are in docs/rd-concepts/WORKPLACE-HELMETS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
+ "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. It is not safety equipment, the thermal and air readings are hobby-sensor numbers, not measurements to act on, and it never replaces door interlocks, light curtains or a hardwired emergency stop. robot-gate is a software check with no PL or SIL credit. Notes are in docs/rd-concepts/WORKPLACE-HELMETS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md. The parts list is kept with the R&D concepts in docs/rd-concepts/concept-parts.json, not on the build guide.",
  "builds": []
 }

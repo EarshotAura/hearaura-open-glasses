@@ -12,30 +12,9 @@
   "head-direction",
   "voice-direction"
  ],
- "parts": [
-  "xiao-plain",
-  "oled-091-slim",
-  "bno085",
-  "mics-sph0645-pair",
-  "touch-at42qt1010",
-  "lipo-400-protected",
-  "jst-ph-pigtail",
-  "slide-switch-eg1218",
-  "stemma-cables-kit",
-  "silicone-ribbon-30awg",
-  "green-filter-gel",
-  "lens",
-  "mirror",
-  "beam-splitter",
-  "frames"
- ],
- "optional": [
-  "oled-066-micro",
-  "fuel-gauge-max17048",
-  "haptic-drv2605l",
-  "haptic-motor"
- ],
+ "parts": [],
+ "optional": [],
  "lessons": [],
- "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. The 128x32 screen needs a different screen driver in the firmware. Parts and wiring notes are in docs/rd-concepts/DISPLAY-VARIANTS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md.",
+ "notes": "Nobody has built it. The published firmware does not drive these parts yet, so a build would also need new firmware. The 128x32 screen needs a different screen driver in the firmware. Parts and wiring notes are in docs/rd-concepts/DISPLAY-VARIANTS.md. R&D concept, not tested, not for building. See docs/RD-CONCEPTS.md. The parts list is kept with the R&D concepts in docs/rd-concepts/concept-parts.json, not on the build guide.",
  "builds": []
 }
