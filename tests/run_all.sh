@@ -37,6 +37,8 @@ fi
 if need node; then
   run "node --check sim.js" node --check hosts/hud-simulator/sim.js
   run "node check_sim.mjs" node hosts/hud-simulator/check_sim.mjs
+  run "node --check hosts/sim/protocol.js" node --check hosts/sim/protocol.js
+  run "node check_sim_input.mjs" node tests/check_sim_input.mjs
 fi
 
 if need python3; then

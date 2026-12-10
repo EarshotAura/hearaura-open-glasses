@@ -1122,6 +1122,260 @@
     }
   }
 
+  // ===========================================================================
+  // Draft 0.6 input back-channel (simulator only)
+  // ===========================================================================
+  // The simulator plays the glasses' side of Sensors and Events and posts them
+  // to bridge.py --sim on POST /input. bridge.py re-emits them on GET /input
+  // for agent-host. The glasses decide nothing: these are raw inputs, and the
+  // host applies the approval and HOLD rules (docs/PROTOCOL.md, draft 0.6).
+
+  const EVENT_KIND = Object.freeze({ SOUND: 1, INPUT: 2, GESTURE: 3 });
+  const PAGER_VERBS = Object.freeze(['APPROVE', 'DENY', 'HOLD']);
+  const PAGER_MODIFIERS = Object.freeze(['tap', 'long', 'triple', 'nod', 'shake']);
+  const SIM_INPUT_IDLE_MS = 100;     // 10 Hz idle pose heartbeat
+  const SIM_INPUT_TRACE_MS = 40;     // 25 Hz while a gesture trace plays
+  const SIM_INPUT_TICK_MS = 20;
+  const SIM_INPUT_RETRY_MS = 2000;   // pause after a refused or failed post
+  const SIM_INPUT_MAX_QUEUE = 8;
+
+  /** The per-run token from a URL fragment such as '#t=abc...', or null. */
+  function parseSimToken(hash) {
+    const m = /(?:^#?|&)t=([A-Za-z0-9_-]{16,128})(?:&|$)/.exec(String(hash || '').replace(/^#/, ''));
+    return m ? m[1] : null;
+  }
+
+  /** Builds a pager label '<VERB> <prompt_id> <seq> [modifier]'. Throws on anything the grammar forbids. */
+  function formatPagerLabel(verb, promptId, seq, modifier) {
+    if (PAGER_VERBS.indexOf(verb) === -1) throw new Error('verb must be APPROVE, DENY or HOLD');
+    if (!Number.isInteger(promptId) || promptId < 0 || promptId > 255) throw new Error('prompt_id must be 0..255');
+    if (verb === 'HOLD' && promptId !== 0) throw new Error('HOLD uses prompt_id 0');
+    if (verb !== 'HOLD' && promptId === 0) throw new Error('APPROVE and DENY use prompt_id 1..255');
+    if (!Number.isInteger(seq) || seq < 0 || seq > 65535) throw new Error('seq must be 0..65535');
+    if (modifier !== undefined && modifier !== null && PAGER_MODIFIERS.indexOf(modifier) === -1) {
+      throw new Error('unknown modifier ' + modifier);
+    }
+    return verb + ' ' + promptId + ' ' + seq + (modifier ? ' ' + modifier : '');
+  }
+
+  function bytesToBase64(bytes) {
+    const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    if (typeof btoa === 'function') {
+      let bin = '';
+      for (let i = 0; i < arr.length; i++) bin += String.fromCharCode(arr[i]);
+      return btoa(bin);
+    }
+    return Buffer.from(arr).toString('base64');
+  }
+
+  function minJerk(u) {
+    return u * u * u * (10 - 15 * u + 6 * u * u);
+  }
+
+  /** Samples keyframes [[t_ms, dYaw, dPitch], ...] every stepMs with minimum-jerk moves. */
+  function renderPoseTrace(keys, stepMs) {
+    const step = stepMs || SIM_INPUT_TRACE_MS;
+    const out = [];
+    const end = keys[keys.length - 1][0];
+    let k = 0;
+    for (let t = 0; t <= end + 1e-9; t += step) {
+      while (k < keys.length - 2 && t > keys[k + 1][0]) k++;
+      const a = keys[k];
+      const b = keys[Math.min(k + 1, keys.length - 1)];
+      const u = b[0] <= a[0] ? 1 : Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0])));
+      const e = minJerk(u);
+      out.push({ dYaw: a[1] + (b[1] - a[1]) * e, dPitch: a[2] + (b[2] - a[2]) * e });
+    }
+    return out;
+  }
+
+  /** One nod: pitch dips 14 deg and comes back in about 0.4 s, yaw still. */
+  function nodTrace(stepMs) {
+    return renderPoseTrace([[0, 0, 0], [200, 0, -14], [400, 0, 0], [480, 0, 0]], stepMs);
+  }
+
+  /** One shake: three yaw reversals of +-16 deg (32 deg span), about 0.2 s apart. */
+  function shakeTrace(stepMs) {
+    return renderPoseTrace([[0, 0, 0], [160, 16, 0], [360, -16, 0], [560, 16, 0], [720, 0, 0], [800, 0, 0]], stepMs);
+  }
+
+  /** A post function for SimInputPump: POSTs JSON with the token and resolves to the HTTP status (0 on network error). */
+  function makeSimInputPost(baseUrl, token, fetchFn) {
+    const f = fetchFn || (typeof fetch !== 'undefined' ? fetch : null);
+    const url = String(baseUrl || '').replace(/\/+$/, '') + '/input';
+    return async function post(body) {
+      if (!f) return 0;
+      try {
+        const res = await f(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Sim-Token': String(token || '') },
+          body: JSON.stringify(body),
+          cache: 'no-store',
+        });
+        return res.status;
+      } catch (_) {
+        return 0;
+      }
+    };
+  }
+
+  const SIM_INPUT_STATUS = Object.freeze({
+    200: 'live',
+    0: 'offline',
+    403: 'bad-token',
+    404: 'no-sim',
+    409: 'ble-connected',
+  });
+
+  /**
+   * Posts the simulator's head pose (10 Hz while idle, 25 Hz while a Nod or
+   * Shake trace plays) and pager Events to bridge.py --sim. All timing comes
+   * from injected now/setTimer so node tests can drive it with a fake clock.
+   */
+  class SimInputPump {
+    constructor(opts) {
+      const o = opts || {};
+      this.post = o.post;
+      this.getPose = o.getPose || function () { return { yaw: 0, pitch: 0, roll: 0 }; };
+      this.now = o.now || function () { return Date.now(); };
+      this.setTimer = o.setTimer || function (fn, ms) { return setInterval(fn, ms); };
+      this.clearTimer = o.clearTimer || function (h) { clearInterval(h); };
+      this.onStatus = o.onStatus || null;
+      this.running = false;
+      this.status = 'stopped';
+      this.seq = 0;
+      this._timer = null;
+      this._queue = [];
+      this._draining = false;
+      this._trace = null;
+    }
+
+    start() {
+      if (this.running) return;
+      this.running = true;
+      this.seq = 0; // per-connection counter, resets on every new connection
+      this._trace = null;
+      this._lastSensorsAt = -Infinity;
+      this._pausedUntil = 0;
+      this._timer = this.setTimer(() => this.tick(), SIM_INPUT_TICK_MS);
+      this.tick();
+    }
+
+    stop() {
+      if (this._timer !== null) this.clearTimer(this._timer);
+      this._timer = null;
+      this.running = false;
+      this._trace = null;
+      this._queue = [];
+      this._setStatus('stopped');
+    }
+
+    nextSeq() {
+      const s = this.seq;
+      this.seq = (this.seq + 1) & 0xffff;
+      return s;
+    }
+
+    playNod() { return this._play(nodTrace()); }
+
+    playShake() { return this._play(shakeTrace()); }
+
+    /** Tap: one confirming input for the prompt on screen (Events kind 2). */
+    tap(promptId) {
+      return this.sendEvent(EVENT_KIND.INPUT, formatPagerLabel('APPROVE', promptId, this.seq, 'tap'));
+    }
+
+    /** Hold: the long-press HOLD request (Events kind 2). A software request, not an emergency stop. */
+    hold() {
+      return this.sendEvent(EVENT_KIND.INPUT, formatPagerLabel('HOLD', 0, this.seq, 'long'));
+    }
+
+    sendEvent(eventKind, label) {
+      if (!this.running) return false;
+      this.nextSeq();
+      this._enqueue({ type: 'event', event_kind: eventKind, label: label });
+      return true;
+    }
+
+    _play(trace) {
+      if (!this.running) return false;
+      this._trace = trace;
+      this._traceStart = this.now();
+      this._traceIdx = -1;
+      this.tick();
+      return true;
+    }
+
+    tick() {
+      if (!this.running) return;
+      const now = this.now();
+      if (now < this._pausedUntil) return;
+      if (this._trace) {
+        const idx = Math.floor((now - this._traceStart) / SIM_INPUT_TRACE_MS);
+        if (idx >= this._trace.length) {
+          this._trace = null;
+        } else {
+          if (idx !== this._traceIdx) {
+            this._traceIdx = idx;
+            this._sendPose(this._trace[idx], now);
+          }
+          return;
+        }
+      }
+      if (now - this._lastSensorsAt >= SIM_INPUT_IDLE_MS - SIM_INPUT_TICK_MS / 2) {
+        this._sendPose(null, now);
+      }
+    }
+
+    _sendPose(offset, now) {
+      const pose = Object.assign({}, this.getPose());
+      if (offset) {
+        pose.yaw = (Number(pose.yaw) || 0) + offset.dYaw;
+        pose.pitch = (Number(pose.pitch) || 0) + offset.dPitch;
+      }
+      this._lastSensorsAt = now;
+      this._enqueue({ type: 'sensors', raw_b64: bytesToBase64(encodeSensors(pose)) });
+    }
+
+    _enqueue(body) {
+      this._queue.push(body);
+      // A slow bridge must not build a backlog of stale poses; events are never dropped.
+      while (this._queue.length > SIM_INPUT_MAX_QUEUE) {
+        const i = this._queue.findIndex(function (b) { return b.type === 'sensors'; });
+        if (i === -1) break;
+        this._queue.splice(i, 1);
+      }
+      this._drain();
+    }
+
+    async _drain() {
+      if (this._draining) return;
+      this._draining = true;
+      try {
+        while (this._queue.length && this.running) {
+          const body = this._queue.shift();
+          let status = 0;
+          try { status = await this.post(body); } catch (_) { status = 0; }
+          if (status === 200) {
+            this._setStatus('live');
+          } else {
+            this._pausedUntil = this.now() + SIM_INPUT_RETRY_MS;
+            this._queue = this._queue.filter(function (b) { return b.type !== 'sensors'; });
+            this._setStatus(SIM_INPUT_STATUS[status] || ('http-' + status));
+          }
+        }
+      } finally {
+        this._draining = false;
+      }
+    }
+
+    _setStatus(s) {
+      if (s === this.status) return;
+      this.status = s;
+      if (this.onStatus) this.onStatus(s);
+    }
+  }
+
   return Object.freeze({
     UUIDS,
     KIND,
@@ -1159,5 +1413,20 @@
     VirtualGlassesState,
     WebBleGlassesClient,
     BridgeSyncClient,
+    EVENT_KIND,
+    PAGER_VERBS,
+    PAGER_MODIFIERS,
+    SIM_INPUT_IDLE_MS,
+    SIM_INPUT_TRACE_MS,
+    SIM_INPUT_TICK_MS,
+    SIM_INPUT_RETRY_MS,
+    parseSimToken,
+    formatPagerLabel,
+    bytesToBase64,
+    renderPoseTrace,
+    nodTrace,
+    shakeTrace,
+    makeSimInputPost,
+    SimInputPump,
   });
 });

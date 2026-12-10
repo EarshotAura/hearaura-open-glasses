@@ -404,7 +404,12 @@ radar parsing: `cc -O2 -o test_protocol tests/test_protocol.c && ./test_protocol
 detector in `hosts/python/gestures.py`, including a false-positive suite of
 synthetic conversational scanning (lip-reading turns between speakers,
 radar glances, small listener nods) that must give zero approvals and zero
-HOLDs. Its thresholds are tuned on synthetic traces only. `sh tests/run_all.sh` runs every suite (C, node and
+HOLDs. Its thresholds are tuned on synthetic traces only.
+`tests/test_bridge_input.py` and `tests/check_sim_input.mjs` cover the
+simulator input back-channel (`hosts/sim/bridge.py` `/input`): token,
+content type and BLE refusals, the 10 Hz heartbeat that keeps an idle
+simulator fresh, and the simulator's Nod, Shake, Tap and Hold buttons run
+through the gesture detector. `sh tests/run_all.sh` runs every suite (C, node and
 Python, stdlib only) and must report 0 failures.
 The caption and sensor byte formats are pinned by unit tests in the HearAura
 app. As of this writing the link has not been exercised on real hardware. If

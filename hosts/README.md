@@ -47,10 +47,44 @@ to `127.0.0.1:8765` (override with `--host` and `--port`):
 - `POST /frame`: accepts either a structured JSON frame or raw hex
   (`{"hex":"06028000..."}`), validates and encodes exact Protocol v1.1 bytes,
   and broadcasts to connected simulator tabs.
-- `GET /health`: returns JSON status (`sim_clients`, `ble_connected`, `about`).
+- `GET /health`: returns JSON status (`sim_clients`, `ble_connected`, `about`,
+  `input`).
+- `GET /input` and, with `--sim`, `POST /input`: the draft 0.6 input
+  back-channel (below).
 
 Add `--ble` (requires `pip install bleak`) to also forward every `POST /frame`
 over Bluetooth LE to real glasses, automatically checking `ABOUT.kinds` first.
+
+### Input back-channel (draft 0.6, simulator only)
+
+`GET /input` is a second Server-Sent Events stream, for hosts such as
+agent-host that act on the wearer's head gestures and taps. It sends named
+events: `link` (`live` or `down`, transport `ble` or `sim`), `about`,
+`sensors` (yaw, pitch, roll and voice bearing in hundredths of a degree, plus
+the raw report in base64) and `event` (an Events `...0006` notify: kind and
+label). The bridge passes inputs through; it does not parse the pager
+grammar or decide anything.
+
+- With `--ble` the stream carries the glasses' Sensors and Events notifies.
+  This path has run only against a fake BLE client; it is unverified on
+  hardware until a board exists.
+- With `--sim` the browser simulator feeds it. bridge.py prints a per-run
+  URL such as `http://127.0.0.1:8765/#t=<token>`. Open that exact URL: the
+  page reads the token from the fragment (which never reaches the server)
+  and the bridge never serves it. The simulator then posts a 10 Hz idle head
+  pose while connected (25 Hz while a gesture plays), and its **Agent Input**
+  panel has Nod, Shake, Tap and Hold buttons. Nod and Shake post head pose
+  traces; Tap posts `APPROVE <id> <seq> tap` and Hold posts
+  `HOLD 0 <seq> long` (Events kind 2). A HOLD is a software request with no
+  PL or SIL credit, not an emergency stop.
+- `POST /input` exists only with `--sim`. It needs the header
+  `X-Sim-Token: <token>` (else 403) and `Content-Type: application/json`
+  (else 415), and is refused with 409 while real BLE glasses are connected.
+  `/input` sends no CORS headers, so only pages from the bridge itself can
+  post. Bodies: `{"type":"sensors","raw_b64":"..."}` (8, 12 or 16 bytes) or
+  `{"type":"event","event_kind":2,"label":"APPROVE 7 0 tap"}` (label at most
+  48 bytes).
+- The sim link is reported `down` 1.5 s after the last post.
 
 Example pushing a live room-commissioning card with `curl`:
 
