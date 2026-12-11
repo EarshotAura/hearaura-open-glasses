@@ -41,6 +41,14 @@ Only touches from the glasses or the ring count. The gateway's test
 endpoint (`POST /api/touch`, source "http") is refused, so no program on
 this machine can approve a prompt by faking a tap through the gateway.
 
+Robot cards that say APPROVE ON PHONE (a live gate, or a full-auto request)
+are decided on the phone with a signed AUTHORIZE and Face ID. A double tap
+on one is passed on by agent-host as an observation that brings the phone's
+card forward; it never approves anything. This bridge never talks to
+robot-gate at all. While full auto is on, the FULL AUTO card (slot 7) shows
+time left and the phone heartbeat age, and swipe up sends the HOLD that
+ends it.
+
 HOLD is a software request through robot-gate with no PL or SIL credit. It
 is not an emergency stop and does not replace one.
 
@@ -82,7 +90,11 @@ SSE_PING_S = 5.0           # keeps agent-host's 20 s read timeout away while dow
 GATEWAY_TEXT_MAX = 1000    # bytes, gateway limit for one text field
 RENDER_TICK_S = 0.25       # TTL expiry check
 SLOTS_PROMPT = (4, 5)      # pager prompts in slot 4, robot proposals in slot 5
-PROMPT_FOOTERS = ("TERMINAL ALSO LIVE", "SIM no hardware")  # agent_host.FOOTER values
+SLOT_FULL_AUTO = 7         # agent_host.SLOT_FULL_AUTO: FULL AUTO state while it is on
+# agent_host.footer() values, with and without "<n> more".
+PROMPT_FOOTERS = ("TERMINAL ALSO LIVE", "SIM no hardware", "APPROVE ON PHONE")
+PROMPT_FOOTER_PREFIXES = ("TERMINAL LIVE ", "SIM no hw ", "ON PHONE ")
+PHONE_FOOTERS = ("APPROVE ON PHONE", "ON PHONE ")
 CARD_TTL_S = {0: None, 1: 6.0, 2: 15.0, 3: 60.0}
 ALERT_TTL_S = (4.0, 4.0, 8.0, 8.0)  # by severity 0..3
 CAPTION_TTL_S = 20.0
@@ -106,6 +118,7 @@ GESTURES = {
     "swipe_up": ("HOLD", "swipe"),
 }
 APPROVE_HINT = "2x tap: approve   swipe down: deny"
+PHONE_HINT = "2x tap: show on phone   swipe down: deny"
 HOLD_HINT = "swipe up: HOLD (software, not an E-stop)"
 
 
@@ -208,7 +221,8 @@ class Screen:
         """The slot of a card that is waiting for an answer, or None."""
         for slot in SLOTS_PROMPT:
             card = self.cards.get(slot)
-            if card and card[0] and card[0][-1] in PROMPT_FOOTERS:
+            if card and card[0] and (card[0][-1] in PROMPT_FOOTERS
+                                     or card[0][-1].startswith(PROMPT_FOOTER_PREFIXES)):
                 return slot
         return None
 
@@ -222,7 +236,7 @@ class Screen:
         if slot is not None:
             rows = self.cards[slot][0]
             out += rows
-            out.append(APPROVE_HINT)
+            out.append(PHONE_HINT if rows[-1].startswith(PHONE_FOOTERS) else APPROVE_HINT)
         else:
             others = [(upd, s) for s, (_r, _e, upd, _g) in self.cards.items()]
             if others:
@@ -230,8 +244,8 @@ class Screen:
                 plain = [x for x in others if not self.cards[x[1]][3]]
                 pick = max(plain or others)[1]
                 out += self.cards[pick][0]
-        if 5 in self.cards:
-            out.append(HOLD_HINT)  # slot 5 is the robot's: a proposal, a move, a result
+        if 5 in self.cards or SLOT_FULL_AUTO in self.cards:
+            out.append(HOLD_HINT)  # slot 5 is the robot's; slot 7 is FULL AUTO
         if self.caption is not None or self.live is not None:
             if out:
                 out.append("")

@@ -1,7 +1,7 @@
 """robot.py, the agent-host robot plugin (W6), against a STUB gate only.
 
 Every test here talks to StubGate, a loopback HTTP server on a free port
-that mimics the five robot-gate routes robot.py may use. No test reaches the
+that mimics the robot-gate routes robot.py may use. No test reaches the
 real gate on 127.0.0.1:8785, the bridge or BLE hardware. Every test also
 checks, on the way out, that the stub never saw a route outside the
 allowlist, an auth or token header, or a body field outside the plan schema.
@@ -13,6 +13,7 @@ Run: python3 -m unittest discover -s tests -p 'test_*.py'
 """
 import hashlib
 import http.client
+import uuid
 import json
 import os
 import re
@@ -33,7 +34,9 @@ from test_agent_host import KINDS_05, Rig  # noqa: E402
 
 AGENT_HOST_DIR = os.path.join(HERE, "..", "hosts", "agent-host")
 ALLOWED = {("GET", "/v1/health"), ("GET", "/v1/bob/status"), ("POST", "/v1/plan/dry-run"),
-           ("POST", "/v1/plan/execute"), ("POST", "/v1/hold")}
+           ("POST", "/v1/plan/execute"), ("POST", "/v1/hold"), ("GET", "/v1/pending"),
+           ("GET", "/v1/autonomy/full-auto"), ("GET", "/v1/audit/receipts")}
+RECEIPTS_QUERY = "?event_prefix=hitl.&limit=50"
 PLAN_FIELDS = {"goal", "steps", "name", "tool", "target_xyz_m", "force_n", "velocity_mps",
                "postcondition", "max_retries", "gripper_width_mm", "min_load_ratio",
                "tcp_tolerance_mm", "max_contact_force_n", "camera_object_detected"}
@@ -91,6 +94,13 @@ class StubGate:
         self.hold_latched = False
         self.requests = []
         self.lock = threading.Lock()
+        # robot-gate with AUTHORIZE support (the 2FA build): dry-run holds a PENDING_AUTH.
+        self.pending_auth = False
+        self.wall_ms = 1765400000000
+        self.pending = None  # the PENDING_AUTH GET /v1/pending reports
+        self.receipts = []  # GET /v1/audit/receipts rows
+        self.full_auto = {"full_auto_on": False, "offered": False, "offer_blockers": [
+            "the cell is at L0_OBSERVE; full auto is offered only from L2_SUPERVISED_CHAIN"]}
         stub = self
 
         class H(BaseHTTPRequestHandler):
@@ -142,7 +152,7 @@ class StubGate:
         return hashlib.sha256(canon.encode()).hexdigest()
 
     def _serve(self, h, method, raw):
-        path = h.path
+        path, _, query = h.path.partition("?")
         if path in self.reply_401:
             h._reply(401, {"detail": "token required"})
             return
@@ -155,10 +165,22 @@ class StubGate:
             ph = self.hash_of(raw)
             if self.dry_approved:
                 self.approved.add(ph)
-            h._reply(200, {"approved": self.dry_approved, "plan_hash": ph, "embodiment": "so-arm101",
-                           "checked_steps": len(body["steps"]), "swept_samples_checked": 40,
-                           "failures": list(self.dry_failures), "min_cbf_margin_m": 0.042,
-                           "mujoco_status": "not_configured", "ts_utc": "2026-12-10T00:00:00Z"})
+            rep = {"approved": self.dry_approved, "plan_hash": ph, "embodiment": "so-arm101",
+                   "checked_steps": len(body["steps"]), "swept_samples_checked": 40,
+                   "failures": list(self.dry_failures), "min_cbf_margin_m": 0.042,
+                   "mujoco_status": "not_configured", "ts_utc": "2026-12-10T00:00:00Z"}
+            if self.pending_auth and self.dry_approved:
+                tier = self.status.get("trust_level_name")
+                pa = {"message_type": 10, "message_id": str(uuid.uuid4()), "model_id": "gemma-pi-lan",
+                      "expires_at_ms": self.wall_ms + 30000, "requires_auth_from_role": 3,
+                      "original_command": {"action": "plan.execute", "parameters": {
+                          "tool_args": {"plan_hash": ph, "trust_tier": tier},
+                          "verdict": "ALLOW", "min_cbf_margin_m": 0.042, "trust_tier": tier}}}
+                self.pending = pa
+                rep.update(pending_auth=pa, tool_name="plan.execute", model_id="gemma-pi-lan",
+                           expires_at_ms=pa["expires_at_ms"], plan_kind="intent",
+                           canonical_plan_bytes="")
+            h._reply(200, rep)
         elif (method, path) == ("POST", "/v1/plan/execute"):
             if self.execute_gate is not None:
                 self.execute_gate.wait(10)
@@ -182,8 +204,18 @@ class StubGate:
                        "total_steps": n, "step_records": [], "error": None, "recovery_hint": ""}
             rep.update(self.execute_reply or {})
             h._reply(200, rep)
+        elif (method, path) == ("GET", "/v1/pending"):
+            h._reply(200, {"pending": None if self.pending is None else {"pending_auth": self.pending}})
+        elif (method, path) == ("GET", "/v1/audit/receipts"):
+            h._reply(200, {"schema": "graft-audit-receipts/0.1", "receipts": list(self.receipts)})
+        elif (method, path) == ("GET", "/v1/autonomy/full-auto"):
+            h._reply(200, self.full_auto)
         elif (method, path) == ("POST", "/v1/hold"):
             self.hold_latched = self.hold_latched or self.hold_reply_latched
+            if self.full_auto.get("full_auto_on"):
+                # The real gate ends the lease on any HOLD (full_auto.on_hold).
+                self.full_auto = {"full_auto_on": False, "offered": False, "offer_blockers": ["hold"],
+                                  "last_end": {"code": "SOFTWARE_HOLD", "reason": "HOLD: glasses"}}
             h._reply(200, {"hold_latched": self.hold_reply_latched, "is_hardware_estop": False,
                            "latch_kind": "software_boundary_latch", "mode": "sim"})
         else:
@@ -193,11 +225,11 @@ class StubGate:
 
     def calls(self):
         with self.lock:
-            return [(r["method"], r["path"]) for r in self.requests]
+            return [(r["method"], r["path"].partition("?")[0]) for r in self.requests]
 
     def bodies(self, path):
         with self.lock:
-            return [r["body"] for r in self.requests if r["path"] == path]
+            return [r["body"] for r in self.requests if r["path"].partition("?")[0] == path]
 
     def posts(self):
         return [c for c in self.calls() if c[0] == "POST"]
@@ -206,7 +238,9 @@ class StubGate:
         with self.lock:
             reqs = list(self.requests)
         for r in reqs:
-            tc.assertIn((r["method"], r["path"]), ALLOWED, "a route outside the allowlist was sent")
+            path, _, query = r["path"].partition("?")
+            tc.assertIn((r["method"], path), ALLOWED, "a route outside the allowlist was sent")
+            tc.assertEqual(query, RECEIPTS_QUERY[1:] if path == "/v1/audit/receipts" else "")
             hdr = r["headers"]
             for bad in ("authorization", "x-graft-clear-token", "cookie", "origin"):
                 tc.assertNotIn(bad, hdr)
@@ -293,25 +327,12 @@ class Precheck(Base):
     def test_good_gate_passes(self):
         self.assertIsNone(robot.check_gate(good_health(), good_status()))
 
-    def test_live_status_or_trust_above_l0_stops_before_any_post(self):
+    def test_latched_or_not_ok_gate_stops_before_any_post(self):
         bad = {
-            "mode armed": ("health", "mode", "armed"),
-            "mode live": ("health", "mode", "live"),
             "not ok": ("health", "ok", False),
             "estop latched": ("health", "estop_latched", True),
             "no estop field": ("health", "estop_latched", None),
-            "hw estop watchdog": ("health", "watchdog", {"is_hardware_estop": True}),
-            "trust L1": ("status", "trust_level", 1),
-            "trust L3": ("status", "trust_level", 3),
-            "trust true": ("status", "trust_level", True),
-            "trust name": ("status", "trust_level_name", "L1_ATOMIC"),
-            "hardware eligible": ("status", "hardware_eligible", True),
             "hold latched": ("status", "hold_latched", True),
-            "hw estop": ("status", "is_hardware_estop", True),
-            "last move on hw": ("status", "last_move", {"executed_on_hardware": True}),
-            "bob live": ("status", "live", True),
-            "estop present": ("status", "hardware_estop_present", True),
-            "health live": ("health", "live", True),
         }
         for name, (which, k, v) in bad.items():
             with self.subTest(name):
@@ -327,6 +348,39 @@ class Precheck(Base):
                 self.assertEqual(self.r.host.robot_state, "idle")
                 self.assertTrue(any(t.startswith("SIM GATE CHECK FAIL") for t in self.drawn(5)))
         self.assertEqual(self.stub.posts(), [])
+
+    def test_any_gate_but_sim_l0_goes_to_the_phone_and_never_executes(self):
+        """Not SIM at L0: only a dry run (nothing moves). An older gate with no
+        PENDING_AUTH gets no card at all, and execute is never posted."""
+        bad = {
+            "mode armed": ("health", "mode", "armed"),
+            "mode live": ("health", "mode", "live"),
+            "hw estop watchdog": ("health", "watchdog", {"is_hardware_estop": True}),
+            "trust L1": ("status", "trust_level", 1),
+            "trust L3": ("status", "trust_level", 3),
+            "trust true": ("status", "trust_level", True),
+            "trust name": ("status", "trust_level_name", "L1_ATOMIC"),
+            "hardware eligible": ("status", "hardware_eligible", True),
+            "hw estop": ("status", "is_hardware_estop", True),
+            "last move on hw": ("status", "last_move", {"executed_on_hardware": True}),
+            "bob live": ("status", "live", True),
+            "estop present": ("status", "hardware_estop_present", True),
+            "health live": ("health", "live", True),
+        }
+        for name, (which, k, v) in bad.items():
+            with self.subTest(name):
+                self.stub.health, self.stub.status = good_health(), good_status()
+                getattr(self.stub, which)[k] = v
+                before = len(self.stub.requests)
+                out = self.plugin.propose(plan())
+                self.assertEqual((out["status"], out["reason"]), ("aborted", "no_pending_auth"), out)
+                calls = self.stub.calls()[before:]
+                self.assertEqual(calls, [("GET", "/v1/health"), ("GET", "/v1/bob/status"),
+                                         ("POST", "/v1/plan/dry-run")])
+                self.assertEqual(self.r.host.robot_state, "idle")
+                self.assertEqual(self.r.host.live_hold, set())
+                self.assertIn("PHONE APPROVAL N/A | gate has no AUTHORIZE", self.drawn(5))
+        self.assertNotIn(("POST", "/v1/plan/execute"), self.stub.calls())
 
     def test_glasses_not_live_makes_no_gate_call(self):
         self.r.host.on_link("down")
