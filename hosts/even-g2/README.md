@@ -48,8 +48,9 @@ Run it on loopback with an API key. Its defaults can listen on every
 address, which would let anyone on the network draw on your glasses:
 
 ```bash
-git clone https://github.com/gpsnmeajp/men-g2-ble-gateway ~/projects/vendor/men-g2-ble-gateway
-cd ~/projects/vendor/men-g2-ble-gateway
+export VENDOR_DIR=/path/to/vendor   # any folder for third-party code
+git clone https://github.com/gpsnmeajp/men-g2-ble-gateway "$VENDOR_DIR/men-g2-ble-gateway"
+cd "$VENDOR_DIR/men-g2-ble-gateway"
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 umask 077; python3 -c "import secrets; print(secrets.token_urlsafe(24))" > ~/.config/g2-gateway.key
 .venv/bin/python gateway_server.py --no-gui --no-mcp \

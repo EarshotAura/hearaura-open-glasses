@@ -6,6 +6,9 @@ SIM. The software HOLD and every trust level carry 0 PL/SIL. None of it
 replaces a hardwired E-stop, and you need one within reach before any real
 arm moves.
 
+The gestures for every input (G2, open glasses, the simulator) are in one
+table: [GESTURES.md](GESTURES.md).
+
 ## 1. Start (one command)
 
 You need Python 3 and, for the robot part, robot-gate running in mode sim on
@@ -42,7 +45,7 @@ difference is where approval happens: a Motion Approval card on the glasses,
 and SIM only.
 
 ```bash
-python3 hosts/up.py install-command ~/projects/pager-test
+python3 hosts/up.py install-command "$PROJECT_DIR"   # your test project, as in claude-pager/INSTALL.md
 ```
 
 | Graft Robotics plugin | Glasses (Claude Code) | Glasses (Gemini CLI) | What it does |
@@ -81,7 +84,7 @@ use arm motion tools only (`arm.reach`, `arm.move_to`, `arm.home`,
 ## 4. Climb the trust ladder
 
 ```bash
-python3 hosts/agent-host/trust.py --decision-log ~/projects/pager-test/decisions.jsonl
+python3 hosts/agent-host/trust.py --decision-log ~/.local/state/og-glasses/decisions.jsonl   # up.py's log
 ```
 
 It reads robot-gate (GET only) and prints the level you are at, the clean
@@ -97,11 +100,34 @@ hand:
 | `L2_SUPERVISED_CHAIN` | multi-step tasks, 60% speed, approval per chain | 5 clean runs and a frozen skill file |
 | `L3_AUTONOMOUS_FROZEN` | frozen skills only, needs the watchdog heartbeat | |
 
-Every promotion asks you to confirm the hardwired E-stop, checks all 6
-servos, and moves one level at a time. Any fault demotes and the count
+Every promotion asks you to confirm the hardwired E-stop, checks every
+servo the gate reports for your robot against that robot's own limits (for
+the 6-servo SO-ARM101 arm: at least 10.5 V, under 60 C), and moves one level
+at a time. Any fault demotes and the count
 starts again. Promotion does not put the gate in live mode; that is a
 separate start of robot-gate, also yours.
 
 The glasses robot flow is SIM at L0 by design. Above L0 its pre-check stops
 on purpose, and real moves go through the console or Claude Code with
 `/graft-robotics:operate`, E-stop in reach.
+
+## 5. A duck instead of the arm (practice first)
+
+agent-host can drive a Microduck in place of the arm: one skill at a time,
+a short capped walk, a stop on swipe up, and a glance card with the duck's
+state. Start with the practice duck; it needs no hardware and no token:
+
+```bash
+python3 hosts/up.py sim --duck
+python3 hosts/agent-host/propose_motion.py --duck --skill nod
+```
+
+Every duck card says `PRACTICE` or `REAL` and `no gate`. Double tap is go,
+swipe down is no, swipe up sends the duck's stop (`robot.stop`: it stops
+and stays standing). A sound such as a doorbell can stop the duck; it never
+moves it. The stop is software with no PL or SIL credit. With a real duck,
+keep a hand ready to pick the duck up.
+
+`up.py` only starts the practice duck. A real duck needs the operator's own
+token file and flags, and a checklist session: see the duck section of
+[agent-host/README.md](agent-host/README.md#real-duck-session-operator-only).

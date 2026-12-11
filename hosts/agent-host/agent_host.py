@@ -48,6 +48,11 @@ such a card ends it as `observed`, never `allow`, and queues one unsigned
 PENDANT_APPROVAL_SIGNAL for the phone at `GET /phone/signals`, which only
 brings the phone's own card forward. While the gate is live or full auto is
 on, every HOLD gesture goes to the hold sink at once.
+
+With --duck it loads duck.py instead (the two never run together: one hold
+sink). duck.py supplies `POST /duck/plan` and a hold sink that sends the
+duck `robot.stop` and nothing else. Every duck card carries a tier word,
+PRACTICE or REAL, and REAL only with the lane target.
 """
 import argparse
 import collections
@@ -82,6 +87,7 @@ LINE_MAX = 21
 PROMPT_TTLS = (15, 30, 60, 120)
 CARD_TTL_CODES = {0: 0, 6: 1, 15: 2, 60: 3}
 SLOT_STATUS, SLOT_PROMPT, SLOT_ROBOT = 3, 4, 5
+SLOT_DUCK = 6
 SLOT_FULL_AUTO = 7
 ID_REUSE_GRACE_S = 30.0
 DEDUPE_S = 5.0
@@ -91,20 +97,23 @@ WAIT_SLICE_S = 0.1
 ROBOT_PATH = "/robot/plan"
 FULL_AUTO_PATH = "/robot/full-auto"
 SIGNALS_PATH = "/phone/signals"
+DUCK_PATH = "/duck/plan"
 
-PROMPT_SOURCES = ("claude-pager", "robot", "robot-phone")
+PROMPT_SOURCES = ("claude-pager", "robot", "robot-phone", "duck")
 NOTIFY_SOURCES = ("claude-notify", "claude-stop", "claude-failure", "claude-see-screen", "robot",
-                  "robot-phone")
+                  "robot-phone", "duck")
 # robot: SIM at L0, the wearer approves. robot-phone: the phone decides (AUTHORIZE + Face ID).
 ROBOT_SOURCES = ("robot", "robot-phone")
 ANSWERS = ("approve_deny", "deny_only")
 FOOTER = {"claude-pager": "TERMINAL ALSO LIVE", "robot": "SIM no hardware",
-          "robot-phone": "APPROVE ON PHONE"}
+          "robot-phone": "APPROVE ON PHONE", "duck": "swipe dn=no"}
 # What an approve gesture on a robot-phone card asks the phone to show.
 PHONE_INTENTS = ("approve", "request_full_auto")
 PHONE_WORDS = ("LIVE", "PHONE", "FULL AUTO", "HOLD")
 MAX_LEASE_MIN = 240  # robot-gate autonomy_runner.MAX_L3_LEASE_MIN
 MAX_SIGNALS = 64
+# Every duck card shows which duck it is: PRACTICE (practice or mock) or REAL (lane only).
+DUCK_TIERS = ("PRACTICE", "REAL")
 ROBOT_STATES = ("idle", "precheck", "dry_run", "card_shown", "executing", "result")
 ROBOT_SESSION_STATES = ("card_shown", "executing", "result")
 HOLD_REASONS = {
@@ -181,14 +190,25 @@ def _lines(value, lo, hi):
 
 
 def footer(source, n_more):
-    """Row 4 of a prompt. The host owns it: TERMINAL ALSO LIVE or SIM no hardware."""
+    """Row 4 of a prompt. The host owns it: TERMINAL ALSO LIVE, SIM no hardware or swipe dn=no."""
     if n_more <= 0:
         return FOOTER[source]
     if source == "robot":
         return f"SIM no hw {n_more} more"
     if source == "robot-phone":
         return f"ON PHONE {n_more} more"
+    if source == "duck":
+        return f"swipe dn=no {n_more} more"
     return f"TERMINAL LIVE {n_more} more"
+
+
+def duck_tier_of(rows):
+    """The tier word a duck card shows (a row that starts with PRACTICE or REAL), or None."""
+    for row in rows:
+        word = row.split(" ", 1)[0] if row else ""
+        if word in DUCK_TIERS:
+            return word
+    return None
 
 
 def validate_prompt(body):
@@ -220,17 +240,19 @@ def validate_prompt(body):
         raise RequestError(422, "bad_field", "robot is true exactly when source is robot or robot-phone")
     plan_hash = body.get("plan_hash")
     phone = {"pending_auth_message_id": None, "phone_intent": None, "lease_minutes": None}
-    if robot:
+    if robot or source == "duck":
         if (not isinstance(plan_hash, str) or len(plan_hash) != 64
                 or any(c not in "0123456789abcdef" for c in plan_hash)):
-            raise RequestError(422, "bad_field", "a robot prompt needs plan_hash (64 lowercase hex)")
+            raise RequestError(422, "bad_field", f"a {source} prompt needs plan_hash (64 lowercase hex)")
         if source == "robot" and "SIM" not in title:
             raise RequestError(422, "bad_field", "a robot prompt title must show SIM")
-        if body.get("pending_auth_message_id") is not None:
+        if source == "duck" and duck_tier_of(lines) is None:
+            raise RequestError(422, "bad_field", "every duck card shows PRACTICE or REAL")
+        if robot and body.get("pending_auth_message_id") is not None:
             phone["pending_auth_message_id"] = _line(body["pending_auth_message_id"],
                                                      "pending_auth_message_id", 64, allow_empty=False)
     elif plan_hash is not None:
-        raise RequestError(422, "bad_field", "plan_hash is for robot prompts only")
+        raise RequestError(422, "bad_field", "plan_hash is for robot and duck prompts only")
     if source == "robot-phone":
         intent = body.get("phone_intent")
         if intent not in PHONE_INTENTS:
@@ -270,7 +292,7 @@ def validate_notify(body):
     lines = _lines(body.get("lines", []), 0, 3)
     out = {"source": source, "session_id": session_id, "kind": kind, "title": title, "lines": lines}
     if kind == "card":
-        slot = body.get("slot", SLOT_ROBOT if source == "robot" else SLOT_STATUS)
+        slot = body.get("slot", {"robot": SLOT_ROBOT, "duck": SLOT_DUCK}.get(source, SLOT_STATUS))
         if not _is_int(slot) or not 0 <= slot <= 15:
             raise RequestError(422, "bad_field", "slot must be 0..15")
         if slot == SLOT_PROMPT:
@@ -278,34 +300,43 @@ def validate_notify(body):
         ttl_s = body.get("ttl_s", 15)
         if not _is_int(ttl_s) or ttl_s not in CARD_TTL_CODES:
             raise RequestError(422, "bad_field", "card ttl_s must be 0, 6, 15 or 60")
-        if "severity" in body:
-            raise RequestError(422, "bad_field", "severity is for alerts only")
-        out.update(slot=slot, ttl_s=ttl_s)
+        if "severity" in body or "code" in body:
+            raise RequestError(422, "bad_field", "severity and code are for alerts only")
+        glance = body.get("glance", False)
+        if not isinstance(glance, bool):
+            raise RequestError(422, "bad_field", "glance must be a boolean")
+        out.update(slot=slot, ttl_s=ttl_s, glance=glance)
     else:
-        if "slot" in body:
-            raise RequestError(422, "bad_field", "slot is for cards only")
+        if "slot" in body or "glance" in body:
+            raise RequestError(422, "bad_field", "slot and glance are for cards only")
         severity = body.get("severity", 1)
         if not _is_int(severity) or not 0 <= severity <= 3:
             raise RequestError(422, "bad_field", "severity must be 0..3")
-        out.update(severity=severity)
+        code = body.get("code", 0)
+        if not _is_int(code) or not 0 <= code <= 8:
+            raise RequestError(422, "bad_field", "code must be 0..8 (docs/PROTOCOL.md kind 5)")
+        out.update(severity=severity, code=code)
     if source == "robot" and not any("SIM" in s for s in [title] + lines):
         raise RequestError(422, "bad_field", "every robot card and HUD line shows SIM")
     if source == "robot-phone" and not any(w in s for s in [title] + lines for w in PHONE_WORDS):
         raise RequestError(422, "bad_field", f"every robot-phone card shows one of {list(PHONE_WORDS)}")
+    if source == "duck" and duck_tier_of([title] + lines) is None:
+        raise RequestError(422, "bad_field", "every duck card shows PRACTICE or REAL")
     return out
 
 
-def card_frames(slot, rows, ttl_code, kinds):
+def card_frames(slot, rows, ttl_code, kinds, glance=False):
     text = "\n".join(rows)
-    return _downgraded(send.CARD, slot, (ttl_code & 0x03) << 3, text, kinds)
+    flags = ((ttl_code & 0x03) << 3) | (0x02 if glance else 0x00)
+    return _downgraded(send.CARD, slot, flags, text, kinds)
 
 
 def card_clear_frame(slot):
     return bytes([send.CARD, slot, send.UNKNOWN_BEARING, 0x04])
 
 
-def alert_frames(text, severity, kinds):
-    return _downgraded(send.ALERT, 0, (severity & 0x03) << 1, text, kinds)
+def alert_frames(text, severity, kinds, code=0):
+    return _downgraded(send.ALERT, code, (severity & 0x03) << 1, text, kinds)
 
 
 def _downgraded(kind, arg1, flags, text, kinds):
@@ -382,6 +413,13 @@ class AgentHost:
         self.signals = collections.deque(maxlen=MAX_SIGNALS)  # for GET /phone/signals
         self.signal_seq = 0
         self.full_auto = None  # robot.py's last GET of the gate's full-auto state
+        self.duck_target = None  # "practice" | "mock" | "real", only with --duck (duck.py)
+        self.duck_tier = None  # "PRACTICE" | "REAL"
+        # sound_sink(label): duck.py's sound handler (duck_sound.py). Sound
+        # events never reach the prompt or gesture rules; without a sink
+        # they are logged and dropped.
+        self.sound_sink = None
+        self.sounds_ignored = 0
 
     # ----- input from the bridge -------------------------------------------------
 
@@ -434,6 +472,7 @@ class AgentHost:
 
     def on_event(self, event_kind, label):
         holds = []
+        sound = None
         with self._lock:
             now = self.clock()
             if self.link != "live":
@@ -442,7 +481,26 @@ class AgentHost:
                 dec = send.decode_event(send.encode_event(event_kind, label))
             except (ValueError, TypeError):
                 dec = None
-            if dec is None or dec.get("type") == "sound":
+            if dec is not None and dec.get("type") == "sound":
+                # A sound is never an answer and never a HOLD gesture. It goes
+                # to the sound sink only, outside the lock.
+                sound, sink = dec["label"], self.sound_sink
+                if sink is None:
+                    self.sounds_ignored += 1
+                    log.info("sound %r ignored: no sound handler", sound)
+                    return
+                dec = None
+            if dec is None and sound is None:
+                return
+        if sound is not None:
+            try:
+                sink(sound)
+            except Exception as exc:  # a sound must never take the host down
+                log.warning("sound handler failed on %r: %s", sound, exc)
+            return
+        with self._lock:
+            now = self.clock()
+            if self.link != "live":
                 return
             for seq, t in list(self.seen_seq.items()):
                 if now - t > DEDUPE_S:
@@ -530,6 +588,25 @@ class AgentHost:
             "observation_only": True,
         })
 
+    def set_duck(self, target, tier):
+        """duck.py, on attach: which duck this host drives and the tier its cards show."""
+        if tier not in DUCK_TIERS or (tier == "REAL") != (target == "real"):
+            raise ValueError("REAL is the lane target's tier and only its tier")
+        with self._lock:
+            self.duck_target, self.duck_tier = target, tier
+
+    def _check_duck(self, req):
+        """A duck card needs --duck, and must show the attached duck's tier."""
+        if req["source"] != "duck":
+            return req
+        if self.duck_tier is None:
+            raise RequestError(422, "no_duck", "duck cards need agent-host started with --duck")
+        rows = [req["title"]] + list(req["lines"])
+        shown = {r.split(" ", 1)[0] for r in rows if r} & set(DUCK_TIERS)
+        if shown != {self.duck_tier}:
+            raise RequestError(422, "bad_field", f"this duck is {self.duck_tier}; the card must say so")
+        return dict(req, target=self.duck_target)
+
     def set_gate(self, gate):
         """Records robot.py's last gate pre-check for /state."""
         with self._lock:
@@ -539,6 +616,7 @@ class AgentHost:
 
     def submit(self, req):
         """Queues a validated prompt. Returns the Prompt (maybe already finished)."""
+        req = self._check_duck(req)
         with self._lock:
             now = self.clock()
             p = Prompt(req, secrets.token_hex(8), now)
@@ -570,6 +648,7 @@ class AgentHost:
                 self._end(p, "deny", reason, self.clock())
 
     def notify(self, req):
+        req = self._check_duck(req)
         with self._lock:
             holds = self._tick(self.clock())
         self._run_holds(holds)
@@ -579,10 +658,16 @@ class AgentHost:
                 return {"queued": False, "shown": False, "reason": "not_live"}
             if req["kind"] == "card":
                 frames = card_frames(req["slot"], [req["title"]] + req["lines"],
-                                     CARD_TTL_CODES[req["ttl_s"]], self.kinds)
+                                     CARD_TTL_CODES[req["ttl_s"]], self.kinds,
+                                     glance=req.get("glance", False))
             else:
                 text = " | ".join([req["title"]] + req["lines"])
-                frames = alert_frames(text, req["severity"], self.kinds)
+                frames = alert_frames(text, req["severity"], self.kinds, req.get("code", 0))
+                if self.visible is not None:
+                    # An alert is an overlay (PROTOCOL.md kind 5): it never
+                    # replaces a prompt, so a house sound is not held back.
+                    ok = self._send(frames)
+                    return {"queued": False, "shown": bool(ok)}
             if self.visible is not None:
                 self.notes.append(frames)  # never displace a visible prompt
                 return {"queued": True, "shown": False}
@@ -626,6 +711,8 @@ class AgentHost:
                 "live_hold": sorted(self.live_hold),
                 "full_auto": self.full_auto,
                 "phone_signals_next": self.signal_seq,
+                "duck": None if self.duck_tier is None else {
+                    "target": self.duck_target, "tier": self.duck_tier},
                 "paused": self.paused,
                 "rejected_events": self.rejected_events,
                 "recent_decisions": [{k: v for k, v in e.items() if k != "nonce"}
@@ -668,6 +755,8 @@ class AgentHost:
             if send.CARD in self.kinds:
                 # Slot 5 may still hold a robot prompt from the last connection.
                 frames.append(card_clear_frame(SLOT_ROBOT))
+                if self.duck_tier is not None:
+                    frames.append(card_clear_frame(SLOT_DUCK))
             self._send(frames)
 
     def _on_disconnect(self, now):
@@ -722,7 +811,7 @@ class AgentHost:
 
     def _robot_session(self):
         v = self.visible
-        return (self.robot_state in ROBOT_SESSION_STATES or bool(v is not None and v.req["robot"])
+        return (self.robot_state in ROBOT_SESSION_STATES or bool(v is not None and _acts(v.req))
                 or bool(self.live_hold))
 
     def _move_in_flight(self):
@@ -795,10 +884,11 @@ class AgentHost:
         slot = None
         if mode == "card4":
             slot = SLOT_PROMPT
-            if req["robot"]:
-                slot = SLOT_ROBOT  # robot proposals live in card slot 5
+            if _acts(req):
+                # robot proposals live in card slot 5, duck proposals in slot 6
+                slot = SLOT_DUCK if req["source"] == "duck" else SLOT_ROBOT
                 ttl_code = send.card_prompt_ttl(req["ttl_s"])[0]
-                frames = card_frames(SLOT_ROBOT, [req["title"]] + rows, ttl_code, self.kinds)
+                frames = card_frames(slot, [req["title"]] + rows, ttl_code, self.kinds)
         p.prompt_id, p.shown_at, p.mode, p.slot = pid, now, mode, slot
         # Answers count only while the prompt is still drawn on the glasses.
         p.answer_s = send.prompt_answer_s(mode, req["ttl_s"])
@@ -858,6 +948,8 @@ class AgentHost:
                      title=p.req.get("title"), line=lines[0], at=round(self.wall_clock(), 3))
         if p.req.get("pending_auth_message_id"):
             entry["pending_auth_message_id"] = p.req["pending_auth_message_id"]
+        if p.req.get("target"):
+            entry["target"] = p.req["target"]
         self.history.append(entry)
         log.info("%s", decision_line(p.result, p.req["source"], p.req.get("title"), lines[0]))
         decisions.info("%s", json.dumps({k: v for k, v in entry.items() if k != "nonce"}))
@@ -887,6 +979,9 @@ class AgentHost:
                 gesture = new[0][1]
                 if self._move_in_flight() or self.live_hold:
                     holds.append(HOLD_REASONS.get(gesture, "glasses_hold"))
+                elif self.duck_tier is not None:
+                    self._robot_card(["DUCK HOLD", self.duck_tier, "NO MOVE IN FLIGHT",
+                                      "nothing sent"], 1, defer=False, slot=SLOT_DUCK)
                 else:
                     self._robot_card(["SIM HOLD", "NO MOVE IN FLIGHT", "nothing sent"], 1,
                                      defer=False)
@@ -914,6 +1009,12 @@ class AgentHost:
                 except Exception as exc:  # report, never retry blindly
                     err = str(exc) or exc.__class__.__name__
             with self._lock:
+                if err is None and isinstance(resp, dict) and isinstance(resp.get("rows"), list):
+                    # duck.py: it says what it sent (robot.stop) and draws its own card.
+                    self._send(alert_frames(str(resp.get("alert") or "STOP SENT"), 3, self.kinds))
+                    self._robot_card([str(r)[:LINE_MAX] for r in resp["rows"][:4]], 0,
+                                     slot=resp.get("slot", SLOT_ROBOT))
+                    continue
                 if err is not None:
                     log.warning("HOLD not confirmed (%s): %s", reason, err)
                     self._send(alert_frames("HOLD NOT SENT", 3, self.kinds))
@@ -930,7 +1031,7 @@ class AgentHost:
     def _hold_word(self):
         return "HOLD (LIVE GATE)" if self.live_hold else "SIM HOLD"
 
-    def _robot_card(self, rows, ttl_code, defer=True):
+    def _robot_card(self, rows, ttl_code, defer=True, slot=SLOT_ROBOT):
         """Draws a card in slot 5 without covering a prompt that is drawn there.
 
         In the Card fallback a robot prompt lives in slot 5 and can still be
@@ -939,12 +1040,17 @@ class AgentHost:
         with `defer`, the card itself waits until the prompt ends.
         """
         v = self.visible
-        if v is not None and v.mode == "card4" and v.slot == SLOT_ROBOT:
+        if v is not None and v.mode == "card4" and v.slot == slot:
             self._send(alert_frames(" ".join(r for r in rows[:2] if r), 1, self.kinds))
             if defer:
-                self.notes.append(card_frames(SLOT_ROBOT, rows, ttl_code, self.kinds))
+                self.notes.append(card_frames(slot, rows, ttl_code, self.kinds))
             return
-        self._send(card_frames(SLOT_ROBOT, rows, ttl_code, self.kinds))
+        self._send(card_frames(slot, rows, ttl_code, self.kinds))
+
+
+def _acts(req):
+    """A prompt that asks for a robot or duck action (not a pager prompt)."""
+    return bool(req.get("robot")) or req.get("source") == "duck"
 
 
 # ----- HTTP ---------------------------------------------------------------------
@@ -1014,8 +1120,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlsplit(self.path).path
         robot = getattr(self.server, "robot", None)
-        if path not in ("/prompt", "/notify") and not (path in (ROBOT_PATH, FULL_AUTO_PATH)
-                                                         and robot is not None):
+        duck = getattr(self.server, "duck", None)
+        if path not in ("/prompt", "/notify") \
+                and not (path in (ROBOT_PATH, FULL_AUTO_PATH) and robot is not None) \
+                and not (path == DUCK_PATH and duck is not None):
             self._error(404, "not_found", f"unknown endpoint {path}")
             return
         ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
@@ -1042,13 +1150,15 @@ class Handler(BaseHTTPRequestHandler):
                 self._robot_plan(robot, body)
             elif path == FULL_AUTO_PATH:
                 self._full_auto(robot, body)
+            elif path == DUCK_PATH:
+                self._robot_plan(duck, body)
             else:
                 self._prompt(validate_prompt(body))
         except RequestError as exc:
             self._error(exc.status, exc.code, exc.message)
 
     def _robot_plan(self, robot, body):
-        # Only with --robot. The wearer still has to approve the SIM card.
+        # Only with --robot (or --duck). The wearer still has to approve the card.
         try:
             out = robot.propose(body)
         except ValueError as exc:  # robot.PlanError
@@ -1096,18 +1206,21 @@ class AgentHostServer(ThreadingHTTPServer):
     allow_reuse_address = True
     address_family = socket.AF_INET
 
-    def __init__(self, address, core, robot=None):
+    def __init__(self, address, core, robot=None, duck=None):
         self.core = core
         self.robot = robot  # robot.RobotPlugin, only with --robot
+        self.duck = duck  # duck.DuckPlugin, only with --duck
         self.stopping = threading.Event()
         super().__init__(address, Handler)
 
 
-def make_server(core, host=BIND_HOST, port=BIND_PORT, robot=None):
+def make_server(core, host=BIND_HOST, port=BIND_PORT, robot=None, duck=None):
     """The only way to bind. Refuses every address except 127.0.0.1."""
     if host != BIND_HOST:
         raise ValueError("agent-host binds 127.0.0.1 only")
-    return AgentHostServer((BIND_HOST, port), core, robot)
+    if robot is not None and duck is not None:
+        raise ValueError("--robot and --duck cannot run together: there is one hold sink")
+    return AgentHostServer((BIND_HOST, port), core, robot, duck)
 
 
 # ----- bridge client ------------------------------------------------------------
@@ -1210,6 +1323,27 @@ def build_parser():
                         "(SIM moves run here; real moves and full auto are approved on the phone)")
     p.add_argument("--gate", default="http://127.0.0.1:8785",
                    help="robot-gate URL for --robot, loopback only (default %(default)s)")
+    duck = p.add_argument_group("duck (duck.py; one duck, never with --robot)")
+    duck.add_argument("--duck", action="store_true",
+                      help="load duck.py: POST /duck/plan and a hold sink that sends robot.stop")
+    duck.add_argument("--duck-practice", metavar="PATH",
+                      help="duckbatch's wander practice.py (or its folder) for the practice duck; "
+                           "default: the in-repo fake duck")
+    duck.add_argument("--duck-mock", metavar="SOCKET",
+                      help="duck-studio bridge/mock-robotd.py's Unix socket path")
+    duck.add_argument("--duck-lane", action="store_true",
+                      help="a REAL duck through the rendezvous lane (needs the two flags below)")
+    duck.add_argument("--duck-lane-lib", metavar="PATH",
+                      help="duckbatch's wander/lane_api.py (or its folder)")
+    duck.add_argument("--duck-token-file", metavar="PATH",
+                      help="the operator's own token file; agent-host passes the path, never reads it")
+    duck.add_argument("--duck-peer", metavar="ID",
+                      help="which duck on the lane, as the rendezvous lists it")
+    duck.add_argument("--duck-allow-walk", action="store_true",
+                      help="allow capped walks (0.10 m/s, 3 s, 0.3 m) on the REAL duck; "
+                           "the practice and mock ducks always allow them")
+    duck.add_argument("--duck-no-status", action="store_true",
+                      help="do not draw the duck glance card (slot 6)")
     p.add_argument("--decision-log", metavar="FILE",
                    help="append one JSON line per finished prompt (who answered, how, how fast)")
     p.add_argument("-v", "--verbose", action="store_true")
@@ -1234,8 +1368,26 @@ def main(argv=None):
         handler.setFormatter(logging.Formatter("%(message)s"))
         decisions.addHandler(handler)
         decisions.setLevel(logging.INFO)
+    duck_flags = (args.duck_practice, args.duck_mock, args.duck_lane, args.duck_lane_lib,
+                  args.duck_token_file, args.duck_peer, args.duck_allow_walk, args.duck_no_status)
+    if any(duck_flags) and not args.duck:
+        sys.exit("the --duck-* flags need --duck")
+    if args.duck and args.robot:
+        sys.exit("--robot and --duck cannot run together: there is one hold sink")
     core = AgentHost(output=output)
-    plugin = None
+    plugin = duck_plugin = None
+    if args.duck:
+        sys.modules.setdefault("agent_host", sys.modules[__name__])
+        import duck  # noqa: E402
+        try:
+            target = duck.make_target(practice=args.duck_practice, mock=args.duck_mock,
+                                      lane=args.duck_lane, lane_lib=args.duck_lane_lib,
+                                      token_file=args.duck_token_file, peer=args.duck_peer,
+                                      allow_walk=args.duck_allow_walk)
+            duck_plugin = duck.DuckPlugin(core, target).attach()
+        except (ValueError, ImportError, OSError, SyntaxError) as exc:
+            sys.exit(f"--duck: {exc}")
+        log.info("duck target %s (%s)", target.name, target.tier)
     if args.robot:
         # robot.py imports agent_host; give it this module, not a second copy.
         sys.modules.setdefault("agent_host", sys.modules[__name__])
@@ -1244,7 +1396,7 @@ def main(argv=None):
             plugin = robot.RobotPlugin(core, robot.GateClient(args.gate)).attach()
         except ValueError as exc:
             sys.exit(str(exc))
-    server = make_server(core, robot=plugin)
+    server = make_server(core, robot=plugin, duck=duck_plugin)
     stop = threading.Event()
     threading.Thread(target=run_bridge_input, args=(core, args.bridge, stop), daemon=True).start()
 
@@ -1256,6 +1408,8 @@ def main(argv=None):
     if plugin is not None:
         # FULL AUTO state, time left and heartbeat age on the glasses (GET only).
         threading.Thread(target=plugin.watch_full_auto, args=(stop,), daemon=True).start()
+    if duck_plugin is not None and not args.duck_no_status:
+        threading.Thread(target=duck_plugin.run_status, args=(stop,), daemon=True).start()
     log.info("listening on http://%s:%d (bridge %s)", *server.server_address, args.bridge)
     try:
         server.serve_forever()
@@ -1266,6 +1420,10 @@ def main(argv=None):
         server.stopping.set()
         server.shutdown()
         server.server_close()
+        if duck_plugin is not None:
+            if duck_plugin.core.robot_state == "executing":
+                duck_plugin.hold("host_exit")  # robot.stop before the lane closes
+            duck_plugin.target.close()
 
 
 if __name__ == "__main__":

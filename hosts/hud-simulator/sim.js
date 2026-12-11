@@ -926,7 +926,7 @@
           kind: KINDS.FINAL,
           sourceId: "spk3",
           speaker: 3,
-          text: "Craig! Your oat latte is up at the counter.",
+          text: "Sam! Your oat latte is up at the counter.",
           soundOverride: "NAME CALLED",
           channelLabel: "CH: Table | Turn: SPK 3 (behind)"
         },

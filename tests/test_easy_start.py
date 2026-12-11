@@ -254,6 +254,20 @@ class Up(unittest.TestCase):
             for phrase in ("0 PL/SIL", "ISO 13850", "--preflight", "DENY"):
                 self.assertIn(phrase, op)
 
+    def test_duck_flag_is_practice_only_and_never_with_robot(self):
+        for mode in ("sim", "g2"):
+            args = up.build_parser().parse_args([mode, "--duck"])
+            argv = up.agent_host_argv(args, 8765, "d.jsonl", robot=True)
+            with self.subTest(mode):
+                self.assertIn("--duck", argv)
+                self.assertNotIn("--robot", argv)
+                self.assertFalse([a for a in argv if a.startswith("--duck-")])
+        args = up.build_parser().parse_args(["sim"])
+        self.assertFalse(args.duck)
+        argv = up.agent_host_argv(args, 8765, "d.jsonl", robot=True)
+        self.assertNotIn("--duck", argv)
+        self.assertIn("--robot", argv)
+
     def test_g2_without_key_file_stops_early(self):
         with tempfile.TemporaryDirectory() as d:
             old = up.STATE

@@ -3,13 +3,16 @@
 
     python3 hosts/up.py sim            # browser simulator as the glasses
     python3 hosts/up.py g2             # Even Realities G2 through the community gateway
+    python3 hosts/up.py sim --duck     # the practice duck in place of the arm (no hardware)
     python3 hosts/up.py status         # what is running, the gate, the trust level, recent decisions
     python3 hosts/up.py stop
-    python3 hosts/up.py install-command ~/projects/pager-test   # adds /glasses-operate, -preflight, -diagnose
+    python3 hosts/up.py install-command "$PROJECT_DIR"   # adds /glasses-operate, -preflight, -diagnose
 
 `sim` and `g2` start a bridge and agent-host on 127.0.0.1, with the decision
 log on. When robot-gate answers in mode sim, agent-host also gets --robot,
-so `propose_motion.py` and `/glasses-operate` can send SIM plans to the glasses. Nothing here
+so `propose_motion.py` and `/glasses-operate` can send SIM plans to the glasses. With --duck,
+agent-host gets --duck instead (the practice duck only; a real duck needs the
+operator's own flags, see hosts/agent-host/README.md). Nothing here
 switches the gate's mode, records trust runs, promotes, arms or releases:
 `hosts/agent-host/trust.py` says what those steps are, and they stay yours.
 
@@ -111,6 +114,17 @@ def wait_state(timeout=8.0):
     return None
 
 
+def agent_host_argv(args, bridge_port, decision_log, robot):
+    """agent-host's command line. --duck is the practice duck only and never comes with --robot."""
+    ah = [sys.executable, "hosts/agent-host/agent_host.py",
+          "--bridge", f"http://127.0.0.1:{bridge_port}", "--decision-log", decision_log]
+    if args.duck:
+        return ah + ["--duck"]
+    if robot:
+        ah += ["--robot", "--gate", args.gate]
+    return ah
+
+
 def cmd_up(args):
     os.makedirs(STATE, mode=0o700, exist_ok=True)
     os.chmod(STATE, 0o700)
@@ -123,21 +137,24 @@ def cmd_up(args):
         say(f"Port {bridge_port} is in use; the {args.mode} bridge needs it. Stop what is using it first.")
         return 1
 
-    # The gate decides whether the robot part is on.
-    health, status = gate_info(args.gate)
+    # The gate decides whether the robot part is on. The duck replaces it (one stop path).
     robot = False
-    if args.no_robot:
+    if args.duck:
+        say("Duck: on, PRACTICE (the practice duck in agent-host, no hardware). The arm flow is off.")
+    elif args.no_robot:
         say("Robot: off (--no-robot).")
-    elif health is None:
-        say(f"Robot: off. robot-gate is not answering at {args.gate}; start it to send SIM plans.")
-    elif health.get("mode") != "sim":
-        say(f"Robot: off. robot-gate is in mode {health.get('mode')}; the glasses robot flow is SIM only.")
     else:
-        robot = True
-        say(f"Robot: on, SIM only. robot-gate {health.get('version')} mode sim, "
-            f"{status.get('trust_level_name', '?')}.")
-        if int(status.get("trust_level") or 0) != 0:
-            say("  Note: trust is above L0, so the glasses robot flow will stop at its pre-check (by design).")
+        health, status = gate_info(args.gate)
+        if health is None:
+            say(f"Robot: off. robot-gate is not answering at {args.gate}; start it to send SIM plans.")
+        elif health.get("mode") != "sim":
+            say(f"Robot: off. robot-gate is in mode {health.get('mode')}; the glasses robot flow is SIM only.")
+        else:
+            robot = True
+            say(f"Robot: on, SIM only. robot-gate {health.get('version')} mode sim, "
+                f"{status.get('trust_level_name', '?')}.")
+            if int(status.get("trust_level") or 0) != 0:
+                say("  Note: trust is above L0, so the glasses robot flow will stop at its pre-check (by design).")
 
     if args.mode == "sim":
         bridge = [sys.executable, "hosts/sim/bridge.py", "--sim", "--port", str(bridge_port)]
@@ -165,10 +182,7 @@ def cmd_up(args):
     decision_log = os.path.expanduser(args.decision_log or os.path.join(STATE, "decisions.jsonl"))
     start("bridge", bridge, os.path.join(STATE, "bridge.log"))
     time.sleep(0.8)
-    ah = [sys.executable, "hosts/agent-host/agent_host.py",
-          "--bridge", f"http://127.0.0.1:{bridge_port}", "--decision-log", decision_log]
-    if robot:
-        ah += ["--robot", "--gate", args.gate]
+    ah = agent_host_argv(args, bridge_port, decision_log, robot)
     start("agent-host", ah, os.path.join(STATE, "agent-host.log"))
     st = wait_state()
     if st is None:
@@ -190,10 +204,14 @@ def cmd_up(args):
         say("Keep that tab in front: hidden tabs stop sending, and prompts go to the terminal.")
     else:
         say("On the glasses: double tap approves, swipe down denies, swipe up is a software HOLD.")
+        if args.duck:
+            say("With the duck, swipe up sends the duck's stop (robot.stop; it stays standing).")
     say("")
     say("Try it:")
     if robot:
         say("  python3 hosts/agent-host/propose_motion.py --pose home,ready,home   # Motion Approval card (SIM)")
+    if args.duck:
+        say("  python3 hosts/agent-host/propose_motion.py --duck --skill nod     # duck card (PRACTICE)")
     say("  python3 hosts/up.py status")
     say("  python3 hosts/agent-host/trust.py                              # the trust ladder, next step")
     return 0
@@ -301,6 +319,8 @@ def build_parser():
         s = sub.add_parser(mode, help=f"start with the {'browser simulator' if mode == 'sim' else 'Even G2'}")
         s.set_defaults(mode=mode)
         s.add_argument("--no-robot", action="store_true", help="leave the robot flow off")
+        s.add_argument("--duck", action="store_true",
+                       help="the practice duck in place of the arm flow (practice only, no hardware)")
         s.add_argument("--decision-log", help="default: ~/.local/state/og-glasses/decisions.jsonl")
         if mode == "g2":
             s.add_argument("--gateway", default=DEFAULT_GATEWAY)
