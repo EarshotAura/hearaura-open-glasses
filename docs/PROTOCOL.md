@@ -397,9 +397,17 @@ What the words mean (the host applies these; the glasses only report):
 - `HOLD` asks the host to stop a robot move it has in flight. Glasses
   without head motion send `HOLD 0 <seq> swipe`. It is separate
   from DENY: a DENY never becomes a HOLD, and a HOLD never answers a prompt.
-  A host acts on HOLD only while a robot move is in flight. A HOLD request is
-  a software request with no PL or SIL credit. It is not an emergency stop
-  and does not replace one.
+  A host acts on HOLD while a robot move is in flight, and also while a
+  phone-approved move or a full-auto lease may be running (the host then
+  sends every HOLD). A HOLD request is a software request with no PL or SIL
+  credit. It is not an emergency stop and does not replace one.
+
+Phone approval (hosts that drive a live gate): a real move, arming and full
+auto need a signed RCAN AUTHORIZE made on the phone with Face ID. Glasses
+hold no key, so for those prompts an approval by the rules above is only an
+observation: the host passes it to the phone (as an unsigned
+`PENDANT_APPROVAL_SIGNAL`, see `hosts/agent-host/README.md`), which brings
+its own card forward. The glasses never approve a live move.
 
 A picture channel is deliberately not reserved. Pictures staying on the
 glasses is a promise this project makes to the people the camera points at.

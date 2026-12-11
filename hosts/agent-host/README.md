@@ -35,17 +35,26 @@ no browser clients. Errors are `{"error": "...", "code": "..."}`.
 
 - `POST /prompt` queues one approval prompt and holds the request open until
   it is answered, expires or is cancelled. Fields: `source`
-  (`claude-pager` or `robot`), `session_id`, `agent_label` (at most 12
+  (`claude-pager`, `robot` or `robot-phone`), `session_id`, `agent_label` (at most 12
   characters, and the title must show it), `title`, `lines` (1 to 3 lines of
   at most 21 characters; too long is a 422, never a cut), `answers`
   (`approve_deny` or `deny_only`), `ttl_s` (15, 30, 60 or 120), `robot`, and
-  `plan_hash` for robot prompts. The reply has `decision` (`allow`, `deny`
-  or `no_decision`), `reason`, `shown`, `prompt_id`, `nonce`, `queued_ms`,
+  `plan_hash` for robot prompts. A `robot-phone` prompt also needs
+  `phone_intent` (`approve` or `request_full_auto`, with `lease_minutes`
+  1 to 240) and may carry `pending_auth_message_id`. The reply has
+  `decision` (`allow`, `deny`, `no_decision`, or `observed` for a
+  `robot-phone` prompt, which is never `allow`), `reason`, `shown`, `prompt_id`, `nonce`, `queued_ms`,
   `shown_ms` and `gesture`.
 - `POST /notify` draws a display-only card (slot 3 by default, 5 for robot;
   slot 4 is reserved for prompts) or alert. Never blocks, never decides.
 - `GET /state` reports the link, About kinds, prompt mode, sensor freshness
-  and rate, queue depth, the visible prompt and the robot session flags.
+  and rate, queue depth, the visible prompt, the robot session flags,
+  `live_hold`, the last `full_auto` state and `phone_signals_next`.
+- `GET /phone/signals?after=<seq>` lists the glasses observations queued
+  for the phone (see "Phone approval" below) with `seq` above `after`, and
+  `next`. Loopback only, like everything here.
+- `POST /robot/full-auto` (only with `--robot`) shows the full-auto request
+  card. Body `{"lease_minutes": 1..240}`, default 60.
 
 The full shapes are in the W0 interface note that the plan points to.
 
@@ -89,8 +98,11 @@ The full shapes are in the W0 interface note that the plan points to.
 plugin that does, loaded only with `--robot`:
 
 ```bash
-python3 hosts/agent-host/agent_host.py --robot   # gate http://127.0.0.1:8785, mode sim only
+python3 hosts/agent-host/agent_host.py --robot   # gate http://127.0.0.1:8785
 ```
+
+SIM moves at L0 run from a glasses approval. Anything else is approved on
+the phone (see "Phone approval" below).
 
 It uses `set_robot_state()` (`idle`, `precheck`, `dry_run`, `card_shown`,
 `executing`, `result`), records each pre-check with `set_gate()` and is the
@@ -99,8 +111,10 @@ It uses `set_robot_state()` (`idle`, `precheck`, `dry_run`, `card_shown`,
 - A robot session is a visible robot prompt or the states `card_shown`
   through `result`. A move is in flight only in `executing`.
 - A HOLD gesture (double shake, or `HOLD 0 <seq> long|triple`) is armed only
-  in a robot session and is sent to the hold sink only while a move is in
-  flight. Otherwise the card reads `NO MOVE IN FLIGHT` and nothing is sent.
+  in a robot session and is sent to the hold sink while a move is in
+  flight, while a `robot-phone` card is up or being answered on the phone,
+  and the whole time full auto is on (`live_hold` in `/state`). Otherwise
+  the card reads `NO MOVE IN FLIGHT` and nothing is sent.
   Outside a robot session nothing is drawn at all. Gestures made before the
   session started never count.
 - Link loss or stale sensors during a move in flight send one HOLD request.
@@ -108,7 +122,9 @@ It uses `set_robot_state()` (`idle`, `precheck`, `dry_run`, `card_shown`,
 - The HOLD request goes out first. Then the Alert `HOLD SENT`, and
   `HOLD CONFIRMED` only when the reply has `hold_latched: true`, with a
   slot 5 card that says `software hold, not an E-stop`.
-- Every robot card and notice must show `SIM`.
+- Every `robot` card and notice must show `SIM`. Every `robot-phone` card
+  and notice shows `LIVE`, `PHONE`, `FULL AUTO` or `HOLD`, and a HOLD card
+  on a live gate reads `HOLD (LIVE GATE)`, never `SIM HOLD`.
 
 HOLD is a software request with no PL or SIL credit. It is not an emergency
 stop and never replaces the hardwired one.
@@ -143,9 +159,13 @@ and nothing is sent. A second proposal while one runs is a 409.
    and the gate's message. If the gate no longer says `sim`, an Alert says
    so. The execute reply has no mode of its own.
 
-The client has an allowlist of exactly five routes (`GET /v1/health`,
+The client has an allowlist of eight routes (`GET /v1/health`,
 `GET /v1/bob/status`, `POST /v1/plan/dry-run`, `POST /v1/plan/execute`,
-`POST /v1/hold`) and refuses any other before it opens a socket. It sends
+`POST /v1/hold`, and for the phone flow the read-only `GET /v1/pending`,
+`GET /v1/autonomy/full-auto` and `GET /v1/audit/receipts` with one fixed
+query) and refuses any other before it opens a socket. Only the SIM flow
+calls execute, after a second SIM-at-L0 check; a test walks the source to
+keep it that way. It sends
 no auth or token header. A 401 stops the flow; it never looks for a token.
 It never arms, promotes or releases, and never clears a HOLD.
 
@@ -157,6 +177,83 @@ agent-host as a separate user would make it a boundary (decision E5).
 The approved-plan map in robot-gate 0.7.3 never expires and is not
 one-shot, so the plugin dry-runs right before the card and executes only
 inside that prompt's TTL.
+
+### Phone approval: APPROVE is an observation
+
+Any gate that is not SIM at L0 (armed, live, or promoted past L0) is a
+phone flow. A real move, arming, promotion and full auto are decided on the
+phone: the person holds the card, Face ID unlocks the approver key, and the
+phone signs an RCAN AUTHORIZE (type 45) that robot-gate verifies itself. The
+glasses hold no key and are never a factor.
+
+1. **Pre-check (GET only).** Stops only on a gate that is not `ok` or has a
+   HOLD or E-stop latch.
+2. **Dry-run.** `POST /v1/plan/dry-run`. Nothing moves. A gate with
+   AUTHORIZE support returns a cell-key-signed PENDING_AUTH (type 10);
+   without one the glasses show `PHONE APPROVAL N/A` and stop.
+3. **Card.** The fields of the phone's approval card, in 21-character rows:
+   `LIVE MOVE? <hash8>` (or `SIM MOVE?` on a sim gate above L0), then
+   verdict, clearance and caps (`ALLOW 42mm 30/50%`), then the goal and the
+   model that chose it (`tap_block by gemma`), then `APPROVE ON PHONE`. TTL
+   30 s, the PENDING_AUTH lifetime. `/robot/plan` returns the full field
+   set as `card` (`verdict`, `clearance_mm`, `speed_cap_pct`,
+   `torque_cap_pct`, `action`, `plan_hash`, `model_id`, `expires_at_ms`,
+   `pending_auth_message_id`, `gate_mode`).
+4. **Approve gesture.** The card ends as `observed` (never `allow`) and one
+   unsigned signal goes to `GET /phone/signals`. It only brings the phone's
+   own card forward. DENY sends a `deny` signal; the phone may sign a
+   REJECT, or the item expires at the gate.
+5. **The phone's answer.** The plugin reads `GET /v1/audit/receipts`
+   (`event_prefix=hitl.`) and `GET /v1/pending` until the item is answered,
+   replaced or expired, and writes a `phone_outcome` line to the decision
+   log with the AUTHORIZE `message_id` (`authorize_message_id`) when the gate
+   logged one. It never posts `/v1/plan/execute` for this flow and never
+   sends anything that approves.
+
+The signal reuses robot-md-pendant's `PENDANT_APPROVAL_SIGNAL` shape
+(`docs/gateway-integration-spec.md`):
+
+```json
+{"type": "PENDANT_APPROVAL_SIGNAL", "schema_version": "1.0",
+ "pendant_id": "glasses-ble", "timestamp_ms": 1765400000000,
+ "approves_msg_id": "<PENDING_AUTH message_id, or null>",
+ "operator_intent": "approve", "sig": null,
+ "seq": 1, "plan_hash": "<64 hex>", "lease_minutes": null, "prompt_id": 3,
+ "observation_only": true}
+```
+
+`sig: null`, the `deny` and `request_full_auto` intents, and `seq`,
+`plan_hash`, `lease_minutes`, `prompt_id` and `observation_only` are not in
+the pendant draft. They are an RRF proposal (an unsigned observation from a
+device that holds no key), not a HearAura-only format.
+
+### Full auto from the glasses
+
+Full auto is robot-gate's `L3_AUTONOMOUS_FROZEN` on its existing autonomy
+lease (`graft.autonomy_lease/0.1`). The phone unlocks it with a fresh Face
+ID AUTHORIZE for one lease (cell, ROBOT.md and envelope digests, the frozen
+skills, at most 240 minutes) and keeps it alive with its signed heartbeat.
+
+- `POST /robot/full-auto` reads `GET /v1/autonomy/full-auto`. If the gate
+  does not offer it (its Trust Ladder evidence, frozen skill, armed motors,
+  E-stop attestation or watchdog are missing) the glasses show `FULL AUTO
+  NOT OFFERED` and the first reason. Otherwise they show `FULL AUTO? <n>
+  min`; an approve gesture sends a `request_full_auto` signal and the
+  glasses show `FULL AUTO: CONFIRM / Face ID on the phone`. Nothing is
+  posted to the gate: the phone makes the request and signs it.
+- With `--robot`, a watcher reads `GET /v1/autonomy/full-auto` once a
+  second and draws card slot 7: `FULL AUTO ON`, time left, the phone
+  heartbeat age against its window (`phone 3s/30s`), `HOLD ends it`. The
+  card has a 6 s TTL, so it disappears if the watcher stops. When full auto
+  ends it shows `FULL AUTO OFF` and why, and that re-entry needs Face ID on
+  the phone. Each start and end is a `full_auto` line in the decision log,
+  with the AUTHORIZE `message_id` that issued the lease.
+- While full auto is on, every glasses HOLD goes to `POST /v1/hold`, and the
+  gate ends the lease on any HOLD. A glasses link loss does not end it: the
+  phone is the dead-man.
+
+Full auto, every HOLD and every check here carry 0 PL/SIL. None of it is an
+emergency stop; the hardwired ISO 13850 E-stop stays within reach.
 
 ## End-to-end demo (W7)
 

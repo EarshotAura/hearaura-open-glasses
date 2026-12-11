@@ -88,6 +88,13 @@ then `CONFIRMED BY GATE` once robot-gate latches it. Only the gate operator
 can release a HOLD (commission tier). Nothing here arms, promotes or
 releases the gate.
 
+On a live gate, or for a full-auto request, the card ends in `APPROVE ON
+PHONE` and the hint reads `2x tap: show on phone   swipe down: deny`. A
+double tap brings the phone's card forward; Face ID on the phone decides.
+While full auto is on, card slot 7 shows `FULL AUTO ON`, time left and the
+phone heartbeat age, with the swipe-up HOLD hint; swiping up ends full auto
+at the gate. This bridge never talks to robot-gate.
+
 ## Later: head nod through Even Hub
 
 Even's official Even Hub SDK exposes the G2's accelerometer. That is enough
