@@ -69,7 +69,7 @@ python3 hosts/up.py status
 
 It reads the gateway key from `~/.config/g2-gateway.key` (`--gateway-key-file`
 to change it) and refuses a key file other users can read. Then use Claude
-Code as in `hosts/claude-pager/INSTALL.md`, and `/arm` from
+Code as in `hosts/claude-pager/INSTALL.md`, and `/glasses-operate` from
 [../GETTING-STARTED.md](../GETTING-STARTED.md) for robot plans.
 
 `curl -s http://127.0.0.1:8767/health` shows whether the glasses are live,

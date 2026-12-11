@@ -10,12 +10,12 @@ operator, in robot-gate's console, after checking the hardware E-stop by
 hand. This prints what to check and where to click.
 
 The ladder (robot-gate trust.py):
-    L0 OBSERVE      no motion; sim and dry-runs only.     1 clean run to graduate
-    L1 ATOMIC       one action at a time, 30% speed,      3 clean runs
-                    50% force, approval every step
-    L2 SUPERVISED   multi-step chains, 60% speed,         5 clean runs and a frozen
-                    approval per chain                    skill file to graduate
-    L3 AUTONOMOUS   frozen skills only, needs the watchdog heartbeat
+    L0_OBSERVE            no motion; sim and dry-runs only.   1 clean run to graduate
+    L1_ATOMIC_ASSIST      one action at a time, 30% speed,    3 clean runs
+                          50% force, approval every step
+    L2_SUPERVISED_CHAIN   multi-step chains, 60% speed,       5 clean runs and a frozen
+                          approval per chain                  skill file to graduate
+    L3_AUTONOMOUS_FROZEN  frozen skills only, needs the watchdog heartbeat
 Any fault demotes, and the clean-run count starts again.
 
 The software HOLD and every level here carry 0 PL/SIL. None of this replaces
@@ -30,10 +30,10 @@ from urllib.parse import urlsplit
 DEFAULT_GATE = "http://127.0.0.1:8785"
 
 NEXT = {
-    0: ("L1 ATOMIC ASSIST", "the real arm may move, one small action at a time, at 30% speed and 50% force, "
+    0: ("L1_ATOMIC_ASSIST", "the real arm may move, one small action at a time, at 30% speed and 50% force, "
         "with your approval for every step"),
-    1: ("L2 SUPERVISED CHAIN", "multi-step tasks at 60% speed, with your approval for each chain"),
-    2: ("L3 AUTONOMOUS FROZEN", "frozen skills run without step approval, full bounded speed, "
+    1: ("L2_SUPERVISED_CHAIN", "multi-step tasks at 60% speed, with your approval for each chain"),
+    2: ("L3_AUTONOMOUS_FROZEN", "frozen skills run without step approval, full bounded speed, "
         "only while the watchdog heartbeat is alive"),
 }
 
@@ -88,7 +88,7 @@ def report(health, status, ladder, runs=None, gate=DEFAULT_GATE):
     console = gate.rstrip("/") + "/console"
     out = [
         f"Robot      {status.get('embodiment', '?')} on robot-gate {health.get('version', '?')}, mode {mode}",
-        f"Level      {a.get('label') or status.get('trust_level_name', '?')}",
+        f"Tier       {status.get('trust_level_name') or a.get('level_name') or a.get('label', '?')}",
         f"Evidence   {have}/{need} clean runs at this level"
         f"   ({a.get('total_verified_runs', 0)} verified in all, {a.get('demotions', 0)} demotions)",
     ]
@@ -114,7 +114,7 @@ def report(health, status, ladder, runs=None, gate=DEFAULT_GATE):
         left = max(0, need - have)
         if level == 0:
             steps.append(f"Earn {left} more clean run{'s' if left != 1 else ''} at L0: send SIM plans to the glasses "
-                         "(propose.py --poses home,inspect_mat,home), approve, and watch each finish. Then, for each "
+                         "(propose_motion.py --pose home,inspect_mat,home, or /glasses-operate), approve, and watch each finish. Then, for each "
                          f"one you watched succeed, click 'Log Clean Run' in {console}.")
         else:
             steps.append(f"Earn {left} more clean run{'s' if left != 1 else ''} at L{level}: real moves through the "
@@ -135,7 +135,7 @@ def report(health, status, ladder, runs=None, gate=DEFAULT_GATE):
     if level == 0:
         out += ["", "Glasses    The glasses robot flow is SIM at L0 only. After promotion it stops on purpose",
                 "           ('trust L1') and real moves go through the console or Claude Code."]
-    out += ["", "0 PL/SIL: software checks only. The hardwired E-stop is the stop."]
+    out += ["", "0 PL/SIL: software checks only; never a replacement for a hardwired ISO 13850 E-stop."]
     return out
 
 

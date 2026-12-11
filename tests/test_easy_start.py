@@ -1,4 +1,4 @@
-"""hosts/up.py, hosts/agent-host/propose.py and hosts/agent-host/trust.py."""
+"""hosts/up.py, hosts/agent-host/propose_motion.py and hosts/agent-host/trust.py."""
 import io
 import json
 import os
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(ROOT, "hosts"))
 sys.path.insert(0, os.path.join(ROOT, "hosts", "agent-host"))
 sys.path.insert(0, os.path.join(ROOT, "hosts", "python"))
 
-import propose  # noqa: E402
+import propose_motion  # noqa: E402
 import trust  # noqa: E402
 import up  # noqa: E402
 
@@ -70,73 +70,116 @@ def run(fn, argv):
     return code, out.getvalue(), err.getvalue()
 
 
+HEALTH_OK = {"ok": True, "mode": "sim", "estop_latched": False, "version": "0.7.3",
+             "watchdog": {"is_hardware_estop": False}}
+STATUS_OK = {"named_poses": POSES, "active_pose": "home", "trust_level": 0, "trust_level_name": "L0_OBSERVE",
+             "hardware_eligible": False, "hold_latched": False, "is_hardware_estop": False, "last_move": None}
+DRY_OK = {"approved": True, "plan_hash": "ab" * 32, "checked_steps": 3, "min_cbf_margin_m": 0.042, "failures": []}
+
+
 class Propose(unittest.TestCase):
     def setUp(self):
-        self.gate = Fake({("GET", "/v1/bob/status"): (200, {"named_poses": POSES}),
+        self.gate = Fake({("GET", "/v1/bob/status"): (200, STATUS_OK),
+                          ("GET", "/v1/health"): (200, HEALTH_OK),
+                          ("POST", "/v1/plan/dry-run"): (200, DRY_OK),
                           ("GET", "/v1/console/state"): (200, {"envelope": {
-                              "workspace": {"min": [-0.2, -0.3, -0.3], "max": [0.3, 0.3, 0.25]},
-                              "allowed_tools": ["arm.reach", "host.package.install"]}})})
-        self.ah = Fake({("POST", "/robot/plan"): (200, {"status": "executed", "reason": "succeeded"})})
+                              "workspace": {"min": [-0.2, -0.3, -0.3], "max": [0.3, 0.3, 0.25]}}})})
+        self.ah = Fake({("POST", "/robot/plan"): (200, {
+            "status": "executed", "reason": "succeeded", "plan_hash": "ab" * 32, "dry_run": DRY_OK,
+            "prompt": {"decision": "allow", "gesture": "double_tap"}, "mode_after": "sim",
+            "execute": {"succeeded": True, "completed_steps": 3, "total_steps": 3}})})
         self.addCleanup(self.gate.close)
         self.addCleanup(self.ah.close)
         self.common = ["--gate", self.gate.url, "--agent-host", self.ah.url]
 
-    def test_poses_become_a_plan_and_executed_exits_0(self):
-        code, out, _ = run(propose.main, ["--poses", "home,ready,home", "--goal", "demo"] + self.common)
+    def posts(self, fake):
+        return [s for s in fake.seen if s[0] == "POST"]
+
+    def test_pose_waypoints_report_in_plugin_words(self):
+        code, out, _ = run(propose_motion.main, ["--pose", "home,ready,home", "--goal", "demo"] + self.common)
         self.assertEqual(code, 0, out)
-        self.assertIn("executed", out)
-        self.assertIn("Nothing moved on hardware", out)
-        (_, path, body), = [s for s in self.ah.seen if s[0] == "POST"]
+        self.assertIn("Pre-flight ALLOW · clearance 42 mm · planHash abababab · 3 steps", out)
+        self.assertIn("Glasses APPROVED (double_tap)", out)
+        self.assertIn("executed in SIM: 3/3 steps, nothing moved on hardware", out)
+        (_, path, body), = self.posts(self.ah)
         plan = json.loads(body)
-        self.assertEqual(path, "/robot/plan")
         self.assertEqual([s["name"] for s in plan["steps"]], ["home", "ready", "home"])
-        self.assertEqual(plan["steps"][1]["target_xyz_m"], [0.16, 0.0, 0.14])
+        self.assertEqual(self.posts(self.gate), [])  # the plan goes through agent-host only
 
-    def test_the_gate_only_ever_gets_gets(self):
-        run(propose.main, ["--poses", "home"] + self.common)
-        run(propose.main, ["--list-poses"] + self.common)
-        self.assertTrue(self.gate.seen)
-        self.assertEqual({m for m, _, _ in self.gate.seen}, {"GET"})
+    def test_relative_m_nudges_from_the_active_pose(self):
+        code, out, _ = run(propose_motion.main, ["--relative-m", "0,0,0.02", "--check"] + self.common)
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["steps"][0]["target_xyz_m"], [0.08, 0.0, 0.18])
 
-    def test_denied_exits_1(self):
-        self.ah.routes[("POST", "/robot/plan")] = (200, {"status": "not_approved", "reason": "denied"})
-        code, out, _ = run(propose.main, ["--poses", "home"] + self.common)
+    def test_preflight_is_a_dry_run_only(self):
+        code, out, _ = run(propose_motion.main, ["--pose", "ready", "--preflight"] + self.common)
+        self.assertEqual(code, 0, out)
+        self.assertIn("Pre-flight ALLOW", out)
+        self.assertIn("Zero actuation", out)
+        self.assertEqual([p for _, p, _ in self.posts(self.gate)], ["/v1/plan/dry-run"])
+        self.assertEqual(self.ah.seen, [])
+
+    def test_preflight_deny_says_stop_and_revise(self):
+        self.gate.routes[("POST", "/v1/plan/dry-run")] = (200, dict(
+            DRY_OK, approved=False, min_cbf_margin_m=-0.16, failures=["step[0] violates workspace bounds"]))
+        code, out, _ = run(propose_motion.main, ["--target-m", "0.5,0,0.1", "--preflight"] + self.common)
         self.assertEqual(code, 1)
-        self.assertIn("Not approved", out)
+        self.assertIn("Pre-flight DENY · clearance -160 mm", out)
+        self.assertIn("DENY: step[0] violates workspace bounds", out)
+        self.assertIn("stop and revise", out)
+
+    def test_preflight_refuses_a_gate_above_l0(self):
+        self.gate.routes[("GET", "/v1/bob/status")] = (200, dict(STATUS_OK, trust_level=1))
+        code, out, _ = run(propose_motion.main, ["--pose", "ready", "--preflight"] + self.common)
+        self.assertEqual(code, 1)
+        self.assertIn("Pre-flight not run", out)
+        self.assertEqual(self.posts(self.gate), [])
+
+    def test_glasses_deny_and_gate_deny_read_differently(self):
+        self.ah.routes[("POST", "/robot/plan")] = (200, {"status": "denied", "reason": "denied", "dry_run": DRY_OK,
+                                                         "prompt": {"decision": "deny", "reason": "ttl"}})
+        code, out, _ = run(propose_motion.main, ["--pose", "home"] + self.common)
+        self.assertEqual(code, 1)
+        self.assertIn("Glasses DENIED (timed out on the glasses)", out)
+        self.ah.routes[("POST", "/robot/plan")] = (200, {"status": "not_approved", "reason": "bounds",
+                                                         "dry_run": dict(DRY_OK, approved=False)})
+        code, out, _ = run(propose_motion.main, ["--pose", "home"] + self.common)
+        self.assertEqual(code, 1)
+        self.assertIn("pre-flight DENY: stop and revise", out)
 
     def test_host_and_estop_tools_are_refused_before_sending(self):
         for tool in ("host.package.install", "arm.estop.clear", "host.service.restart"):
             with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
-                json.dump({"goal": "x", "steps": [{"name": "a", "tool": tool,
-                                                    "target_xyz_m": [0.1, 0.0, 0.1]}]}, f)
+                json.dump([{"name": "a", "tool": tool, "target_xyz_m": [0.1, 0.0, 0.1]}], f)
             self.addCleanup(os.unlink, f.name)
-            code, _, err = run(propose.main, ["--file", f.name] + self.common)
+            code, _, err = run(propose_motion.main, ["--steps", f.name] + self.common)
             self.assertEqual(code, 2, tool)
             self.assertIn("not allowed", err)
-        self.assertEqual([s for s in self.ah.seen if s[0] == "POST"], [])
+        self.assertEqual(self.posts(self.ah), [])
 
     def test_unknown_pose_and_extra_fields_refused(self):
-        with self.assertRaises(SystemExit):
-            run(propose.main, ["--poses", "home,kitchen"] + self.common)
+        code, _, err = run(propose_motion.main, ["--pose", "home,kitchen"] + self.common)
+        self.assertEqual(code, 2)
+        self.assertIn("unknown pose", err)
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
             json.dump({"goal": "x", "live": True, "steps": [{"name": "a", "tool": "arm.reach",
                                                              "target_xyz_m": [0.1, 0, 0.1]}]}, f)
         self.addCleanup(os.unlink, f.name)
-        code, _, err = run(propose.main, ["--file", f.name] + self.common)
+        code, _, err = run(propose_motion.main, ["--steps", f.name] + self.common)
         self.assertEqual(code, 2)
         self.assertIn("never sends", err)
 
     def test_without_robot_flag_says_so(self):
         self.ah.routes.pop(("POST", "/robot/plan"))
-        code, _, err = run(propose.main, ["--poses", "home"] + self.common)
+        code, _, err = run(propose_motion.main, ["--pose", "home"] + self.common)
         self.assertEqual(code, 2)
         self.assertIn("without --robot", err)
 
-    def test_check_sends_nothing(self):
-        code, out, _ = run(propose.main, ["--poses", "home", "--check"] + self.common)
+    def test_cell_status_reads_only(self):
+        code, out, _ = run(propose_motion.main, ["--cell-status"] + self.common)
         self.assertEqual(code, 0)
-        self.assertIn('"goal"', out)
-        self.assertEqual(self.ah.seen, [])
+        self.assertIn("trust L0_OBSERVE · active pose home", out)
+        self.assertEqual(self.posts(self.gate), [])
 
 
 def ladder(level=0, have=0, need=1, ready=False):
@@ -192,13 +235,24 @@ class Trust(unittest.TestCase):
 
 
 class Up(unittest.TestCase):
-    def test_install_command_writes_arm_with_repo_path(self):
+    def test_install_writes_claude_and_gemini_commands(self):
+        import tomllib
         with tempfile.TemporaryDirectory() as d:
             code, out, _ = run(up.main, ["install-command", d])
             self.assertEqual(code, 0)
-            text = open(os.path.join(d, ".claude", "commands", "arm.md")).read()
-            self.assertIn(os.path.join(up.ROOT, "hosts", "agent-host", "propose.py"), text)
-            self.assertNotIn("{{OG_ROOT}}", text)
+            for name in ("operate", "preflight", "diagnose"):
+                md = open(os.path.join(d, ".claude", "commands", f"glasses-{name}.md")).read()
+                self.assertNotIn("{{OG_ROOT}}", md)
+                self.assertIn("$ARGUMENTS", md)
+                with open(os.path.join(d, ".gemini", "commands", "glasses", f"{name}.toml"), "rb") as f:
+                    t = tomllib.load(f)
+                self.assertIn("{{args}}", t["prompt"])
+                self.assertNotIn("$ARGUMENTS", t["prompt"])
+                self.assertTrue(t["description"])
+            op = open(os.path.join(d, ".claude", "commands", "glasses-operate.md")).read()
+            self.assertIn(os.path.join(up.ROOT, "hosts", "agent-host", "propose_motion.py"), op)
+            for phrase in ("0 PL/SIL", "ISO 13850", "--preflight", "DENY"):
+                self.assertIn(phrase, op)
 
     def test_g2_without_key_file_stops_early(self):
         with tempfile.TemporaryDirectory() as d:
@@ -230,13 +284,14 @@ class Source(unittest.TestCase):
         re.IGNORECASE)
 
     def test_no_gate_controls(self):
-        for rel in ("hosts/up.py", "hosts/agent-host/propose.py", "hosts/agent-host/trust.py"):
+        for rel in ("hosts/up.py", "hosts/agent-host/propose_motion.py", "hosts/agent-host/trust.py"):
             text = open(os.path.join(ROOT, rel), encoding="utf-8").read()
             with self.subTest(rel):
                 self.assertEqual(self.FORBIDDEN.findall(text), [])
                 posts = len(re.findall(r'"POST"', text))
-                # propose.py posts once, to agent-host's /robot/plan; the others never post.
-                self.assertEqual(posts, 1 if rel.endswith("propose.py") else 0)
+                # propose_motion.py posts once, to agent-host's /robot/plan (its dry-run goes
+                # through robot.py's allowlisted GateClient); the others never post.
+                self.assertEqual(posts, 1 if rel.endswith("propose_motion.py") else 0)
 
     def test_the_grep_can_fail(self):
         for sample in ('"/v1/trust/promote"', '"/v1/hold"', '{"confirm_hardware_estop": true}', "record-run"):

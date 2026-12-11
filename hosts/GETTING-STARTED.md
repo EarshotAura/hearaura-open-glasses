@@ -35,28 +35,48 @@ commands then show on the glasses for approval.
 
 ## 3. Ask the arm in plain words
 
+The commands match the Graft Robotics plugin (robot-gate's Claude Code
+plugin and Gemini CLI extension): the same verbs, the same `propose_motion`
+inputs, the same ALLOW/DENY verdict with clearance and planHash. The
+difference is where approval happens: a Motion Approval card on the glasses,
+and SIM only.
+
 ```bash
 python3 hosts/up.py install-command ~/projects/pager-test
 ```
 
-In that project's Claude Code session:
+| Graft Robotics plugin | Glasses (Claude Code) | Glasses (Gemini CLI) | What it does |
+|---|---|---|---|
+| `/graft-robotics:operate` | `/glasses-operate` | `/glasses:operate` | plain-English goal, pre-flight, approve on the glasses, run in SIM |
+| `/graft-robotics:preflight` | `/glasses-preflight` | `/glasses:preflight` | dry-run only: verdict, clearance, planHash; zero actuation |
+| `/graft-robotics:diagnose` | `/glasses-diagnose` | `/glasses:diagnose` | read-only status and the next step on the trust ladder |
+| `/graft-robotics:hold` | swipe up (G2) or double shake | same | software HOLD during a move; `/graft-robotics:hold` works too |
 
 ```
-/arm look at the inspection mat and come back
+/glasses-operate look at the inspection mat and come back
 ```
 
-Claude reads the arm's named poses and workspace, builds a plan (arm motion
-tools only), and sends it with `propose.py`. robot-gate dry-runs it, the
-card shows on the glasses with `SIM no hardware`, and you approve or deny
-there. Approved plans run in simulation. Swipe up (G2) or double shake
-(open glasses) during the move sends a software HOLD.
-
-Without Claude:
+Without an agent, `propose_motion.py` takes the plugin's `propose_motion`
+inputs:
 
 ```bash
-python3 hosts/agent-host/propose.py --list-poses
-python3 hosts/agent-host/propose.py --poses home,inspect_mat,home --goal look_at_mat
+python3 hosts/agent-host/propose_motion.py --cell-status
+python3 hosts/agent-host/propose_motion.py --pose home,inspect_mat,home --preflight
+python3 hosts/agent-host/propose_motion.py --pose home,inspect_mat,home --goal look_at_mat
+python3 hosts/agent-host/propose_motion.py --relative-m 0,0,0.02     # nudge from the active pose
+python3 hosts/agent-host/propose_motion.py --target-m 0.16,0,0.12
+python3 hosts/agent-host/propose_motion.py --steps plan.json
 ```
+
+```
+Pre-flight ALLOW · clearance 90 mm · planHash afdffc0b · 3 steps
+Glasses APPROVED (double_tap).
+executed in SIM: 3/3 steps, nothing moved on hardware.
+```
+
+On `DENY` it stops; revise the plan, never work around the gate. Plans may
+use arm motion tools only (`arm.reach`, `arm.move_to`, `arm.home`,
+`arm.pick`, `arm.place`, `arm.state`, `status.report`).
 
 ## 4. Climb the trust ladder
 
@@ -72,10 +92,10 @@ hand:
 
 | Level | Allows | To move up |
 |---|---|---|
-| L0 OBSERVE | no motion; sim and dry-runs (the glasses robot flow lives here) | 1 clean run |
-| L1 ATOMIC ASSIST | one real action at a time, 30% speed, 50% force, approval every step | 3 clean runs |
-| L2 SUPERVISED CHAIN | multi-step tasks, 60% speed, approval per chain | 5 clean runs and a frozen skill file |
-| L3 AUTONOMOUS FROZEN | frozen skills only, needs the watchdog heartbeat | |
+| `L0_OBSERVE` | no motion; sim and dry-runs (the glasses robot flow lives here) | 1 clean run |
+| `L1_ATOMIC_ASSIST` | one real action at a time, 30% speed, 50% force, approval every step | 3 clean runs |
+| `L2_SUPERVISED_CHAIN` | multi-step tasks, 60% speed, approval per chain | 5 clean runs and a frozen skill file |
+| `L3_AUTONOMOUS_FROZEN` | frozen skills only, needs the watchdog heartbeat | |
 
 Every promotion asks you to confirm the hardwired E-stop, checks all 6
 servos, and moves one level at a time. Any fault demotes and the count
