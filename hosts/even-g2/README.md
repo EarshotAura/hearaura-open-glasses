@@ -63,17 +63,14 @@ gateway's MCP server does not check the API key.
 ## Running the pager and the robot flow on the G2
 
 ```bash
-# 1. the adapter
-python3 hosts/even-g2/g2_bridge.py --gateway http://127.0.0.1:8775 \
-  --gateway-key-file ~/.config/g2-gateway.key
-
-# 2. agent-host pointed at it (add --robot for Bob, sim only)
-python3 hosts/agent-host/agent_host.py --bridge http://127.0.0.1:8767 \
-  --decision-log ~/projects/pager-test/decisions.jsonl
-
-# 3. Claude Code in the pager test project, as in hosts/claude-pager/INSTALL.md
-cd ~/projects/pager-test && claude --setting-sources project --permission-mode manual
+python3 hosts/up.py g2        # adapter + agent-host (+ robot flow if robot-gate is in mode sim)
+python3 hosts/up.py status
 ```
+
+It reads the gateway key from `~/.config/g2-gateway.key` (`--gateway-key-file`
+to change it) and refuses a key file other users can read. Then use Claude
+Code as in `hosts/claude-pager/INSTALL.md`, and `/glasses-operate` from
+[../GETTING-STARTED.md](../GETTING-STARTED.md) for robot plans.
 
 `curl -s http://127.0.0.1:8767/health` shows whether the glasses are live,
 the gateway phase, which touches arrived and the text on screen.
