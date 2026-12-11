@@ -262,16 +262,22 @@ def validate_notify(body):
         ttl_s = body.get("ttl_s", 15)
         if not _is_int(ttl_s) or ttl_s not in CARD_TTL_CODES:
             raise RequestError(422, "bad_field", "card ttl_s must be 0, 6, 15 or 60")
-        if "severity" in body:
-            raise RequestError(422, "bad_field", "severity is for alerts only")
-        out.update(slot=slot, ttl_s=ttl_s)
+        if "severity" in body or "code" in body:
+            raise RequestError(422, "bad_field", "severity and code are for alerts only")
+        glance = body.get("glance", False)
+        if not isinstance(glance, bool):
+            raise RequestError(422, "bad_field", "glance must be a boolean")
+        out.update(slot=slot, ttl_s=ttl_s, glance=glance)
     else:
-        if "slot" in body:
-            raise RequestError(422, "bad_field", "slot is for cards only")
+        if "slot" in body or "glance" in body:
+            raise RequestError(422, "bad_field", "slot and glance are for cards only")
         severity = body.get("severity", 1)
         if not _is_int(severity) or not 0 <= severity <= 3:
             raise RequestError(422, "bad_field", "severity must be 0..3")
-        out.update(severity=severity)
+        code = body.get("code", 0)
+        if not _is_int(code) or not 0 <= code <= 8:
+            raise RequestError(422, "bad_field", "code must be 0..8 (docs/PROTOCOL.md kind 5)")
+        out.update(severity=severity, code=code)
     if source == "robot" and not any("SIM" in s for s in [title] + lines):
         raise RequestError(422, "bad_field", "every robot card and HUD line shows SIM")
     if source == "duck" and duck_tier_of([title] + lines) is None:
@@ -279,17 +285,18 @@ def validate_notify(body):
     return out
 
 
-def card_frames(slot, rows, ttl_code, kinds):
+def card_frames(slot, rows, ttl_code, kinds, glance=False):
     text = "\n".join(rows)
-    return _downgraded(send.CARD, slot, (ttl_code & 0x03) << 3, text, kinds)
+    flags = ((ttl_code & 0x03) << 3) | (0x02 if glance else 0x00)
+    return _downgraded(send.CARD, slot, flags, text, kinds)
 
 
 def card_clear_frame(slot):
     return bytes([send.CARD, slot, send.UNKNOWN_BEARING, 0x04])
 
 
-def alert_frames(text, severity, kinds):
-    return _downgraded(send.ALERT, 0, (severity & 0x03) << 1, text, kinds)
+def alert_frames(text, severity, kinds, code=0):
+    return _downgraded(send.ALERT, code, (severity & 0x03) << 1, text, kinds)
 
 
 def _downgraded(kind, arg1, flags, text, kinds):
@@ -363,6 +370,11 @@ class AgentHost:
         self.wall_clock = wall_clock
         self.duck_target = None  # "practice" | "mock" | "real", only with --duck (duck.py)
         self.duck_tier = None  # "PRACTICE" | "REAL"
+        # sound_sink(label): duck.py's sound handler (duck_sound.py). Sound
+        # events never reach the prompt or gesture rules; without a sink
+        # they are logged and dropped.
+        self.sound_sink = None
+        self.sounds_ignored = 0
 
     # ----- input from the bridge -------------------------------------------------
 
@@ -415,6 +427,7 @@ class AgentHost:
 
     def on_event(self, event_kind, label):
         holds = []
+        sound = None
         with self._lock:
             now = self.clock()
             if self.link != "live":
@@ -423,7 +436,26 @@ class AgentHost:
                 dec = send.decode_event(send.encode_event(event_kind, label))
             except (ValueError, TypeError):
                 dec = None
-            if dec is None or dec.get("type") == "sound":
+            if dec is not None and dec.get("type") == "sound":
+                # A sound is never an answer and never a HOLD gesture. It goes
+                # to the sound sink only, outside the lock.
+                sound, sink = dec["label"], self.sound_sink
+                if sink is None:
+                    self.sounds_ignored += 1
+                    log.info("sound %r ignored: no sound handler", sound)
+                    return
+                dec = None
+            if dec is None and sound is None:
+                return
+        if sound is not None:
+            try:
+                sink(sound)
+            except Exception as exc:  # a sound must never take the host down
+                log.warning("sound handler failed on %r: %s", sound, exc)
+            return
+        with self._lock:
+            now = self.clock()
+            if self.link != "live":
                 return
             for seq, t in list(self.seen_seq.items()):
                 if now - t > DEDUPE_S:
@@ -533,10 +565,16 @@ class AgentHost:
                 return {"queued": False, "shown": False, "reason": "not_live"}
             if req["kind"] == "card":
                 frames = card_frames(req["slot"], [req["title"]] + req["lines"],
-                                     CARD_TTL_CODES[req["ttl_s"]], self.kinds)
+                                     CARD_TTL_CODES[req["ttl_s"]], self.kinds,
+                                     glance=req.get("glance", False))
             else:
                 text = " | ".join([req["title"]] + req["lines"])
-                frames = alert_frames(text, req["severity"], self.kinds)
+                frames = alert_frames(text, req["severity"], self.kinds, req.get("code", 0))
+                if self.visible is not None:
+                    # An alert is an overlay (PROTOCOL.md kind 5): it never
+                    # replaces a prompt, so a house sound is not held back.
+                    ok = self._send(frames)
+                    return {"queued": False, "shown": bool(ok)}
             if self.visible is not None:
                 self.notes.append(frames)  # never displace a visible prompt
                 return {"queued": True, "shown": False}
@@ -1166,6 +1204,13 @@ def build_parser():
                       help="duckbatch's wander/lane_api.py (or its folder)")
     duck.add_argument("--duck-token-file", metavar="PATH",
                       help="the operator's own token file; agent-host passes the path, never reads it")
+    duck.add_argument("--duck-peer", metavar="ID",
+                      help="which duck on the lane, as the rendezvous lists it")
+    duck.add_argument("--duck-allow-walk", action="store_true",
+                      help="allow capped walks (0.10 m/s, 3 s, 0.3 m) on the REAL duck; "
+                           "the practice and mock ducks always allow them")
+    duck.add_argument("--duck-no-status", action="store_true",
+                      help="do not draw the duck glance card (slot 6)")
     p.add_argument("--decision-log", metavar="FILE",
                    help="append one JSON line per finished prompt (who answered, how, how fast)")
     p.add_argument("-v", "--verbose", action="store_true")
@@ -1191,7 +1236,7 @@ def main(argv=None):
         decisions.addHandler(handler)
         decisions.setLevel(logging.INFO)
     duck_flags = (args.duck_practice, args.duck_mock, args.duck_lane, args.duck_lane_lib,
-                  args.duck_token_file)
+                  args.duck_token_file, args.duck_peer, args.duck_allow_walk, args.duck_no_status)
     if any(duck_flags) and not args.duck:
         sys.exit("the --duck-* flags need --duck")
     if args.duck and args.robot:
@@ -1204,7 +1249,8 @@ def main(argv=None):
         try:
             target = duck.make_target(practice=args.duck_practice, mock=args.duck_mock,
                                       lane=args.duck_lane, lane_lib=args.duck_lane_lib,
-                                      token_file=args.duck_token_file)
+                                      token_file=args.duck_token_file, peer=args.duck_peer,
+                                      allow_walk=args.duck_allow_walk)
             duck_plugin = duck.DuckPlugin(core, target).attach()
         except (ValueError, ImportError, OSError, SyntaxError) as exc:
             sys.exit(f"--duck: {exc}")
@@ -1226,6 +1272,8 @@ def main(argv=None):
             core.tick()
 
     threading.Thread(target=ticker, daemon=True).start()
+    if duck_plugin is not None and not args.duck_no_status:
+        threading.Thread(target=duck_plugin.run_status, args=(stop,), daemon=True).start()
     log.info("listening on http://%s:%d (bridge %s)", *server.server_address, args.bridge)
     try:
         server.serve_forever()
@@ -1237,6 +1285,8 @@ def main(argv=None):
         server.shutdown()
         server.server_close()
         if duck_plugin is not None:
+            if duck_plugin.core.robot_state == "executing":
+                duck_plugin.hold("host_exit")  # robot.stop before the lane closes
             duck_plugin.target.close()
 
 

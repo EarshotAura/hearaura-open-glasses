@@ -43,7 +43,10 @@ no browser clients. Errors are `{"error": "...", "code": "..."}`.
   or `no_decision`), `reason`, `shown`, `prompt_id`, `nonce`, `queued_ms`,
   `shown_ms` and `gesture`.
 - `POST /notify` draws a display-only card (slot 3 by default, 5 for robot, 6 for duck;
-  slot 4 is reserved for prompts) or alert. Never blocks, never decides.
+  slot 4 is reserved for prompts) or alert. Never blocks, never decides. A
+  card may set `glance: true` (shown on head-up or when captions are idle).
+  An alert may set `code`, the kind 5 alert code 0 to 8 (docs/PROTOCOL.md),
+  and is drawn at once even over a prompt, because an alert is an overlay.
 - `GET /state` reports the link, About kinds, prompt mode, sensor freshness
   and rate, queue depth, the visible prompt and the robot session flags.
 
@@ -171,7 +174,7 @@ python3 hosts/agent-host/agent_host.py --duck                 # practice duck (t
 python3 hosts/agent-host/agent_host.py --duck --duck-practice $DUCKBATCH/wander
 python3 hosts/agent-host/agent_host.py --duck --duck-mock $MOCK_SOCKET
 python3 hosts/agent-host/agent_host.py --duck --duck-lane \
-    --duck-lane-lib $DUCKBATCH/wander --duck-token-file $TOKEN_FILE
+    --duck-lane-lib $DUCKBATCH/wander --duck-token-file $TOKEN_FILE --duck-peer $PEER_ID
 ```
 
 **Targets.** Practice is the default. With no path it runs `fake_duck.py`
@@ -180,14 +183,16 @@ ordered log of every call. With `--duck-practice PATH` it loads duckbatch's
 wander practice duck (`practice.py`, or its folder) instead. `--duck-mock`
 talks to duck-studio's `bridge/mock-robotd.py` on its Unix socket. Both
 show `PRACTICE` on every card. The lane is a real duck and shows `REAL`. It
-needs `--duck-lane`, duckbatch's `lane_api.py` with `--duck-lane-lib`, and
-the operator's own token file with `--duck-token-file`. agent-host checks
+needs `--duck-lane`, duckbatch's `lane_api.py` with `--duck-lane-lib`, the
+operator's own token file with `--duck-token-file`, and which duck with
+`--duck-peer` (its id as the rendezvous lists it). agent-host checks
 that the token path is a file and passes the path to the lane library. It
 never reads the token, and nothing in this repo creates one. Without a
 token file the lane refuses to start. Use a token for this host only, never
 the duck's own or the phone app's: a rate limit on a token blocks
 everything that token does, including a stop. Walking on the lane is
-refused in this version.
+refused unless the operator also passes `--duck-allow-walk`; the practice
+and mock ducks always allow the capped walk below.
 
 The lane library is loaded from duckbatch rather than copied here. It owns
 the rendezvous wire, the send queue that lets a stop go first, the 429
@@ -208,10 +213,18 @@ robot cards keep their SIM rule in slot 5.
 
 **Stop.** During a duck action, a HOLD gesture (swipe up on the G2, double
 shake, long press or triple tap) sends `robot.stop` and nothing else. The
-duck stops walking and stays standing. The card shows `STOP SENT` and `not
-confirmed yet` until a later version reads the duck's state back. If the
-duck still moves, pick the duck up. This stop is a software command with no
-PL or SIL credit. It is not an emergency stop.
+duck stops walking and stays standing. Every stop goes through one path: no
+`robot.move` can be sent after it, and on the lane it goes out ahead of
+anything queued. The card shows `STOP SENT` / `not confirmed yet` at once.
+agent-host then reads the duck back: if a `robot.state` frame newer than the
+stop shows the duck still within 1 s, the card says `STOPPED`. Otherwise it
+says `STOP NOT CONFIRMED` / `pick the duck up`. If the lane answered 429 at
+any point, the card says `LANE BLOCKED` / `pick the duck up` and never
+claims a stop. On the mock duck no frame comes back, so a stop there is
+never shown as confirmed. Glasses that go quiet (head pose or G2
+heartbeats stale) or a dropped link during a walk send the same stop. This
+stop is a software command with no PL or SIL credit. It is not an emergency
+stop.
 
 **One skill: `POST /duck/plan`** (only with `--duck`; 404 otherwise). The
 body is `{"skill": NAME}` and nothing else. agent-host reads `robot.skills`
@@ -233,6 +246,51 @@ the frozen bytes against the hash. The card then shows `SENT`, then `DONE`
 anything else shows `DENIED, nothing sent`. The decision log gets one line
 for the prompt and one for the outcome, each with `target` (`practice`,
 `mock` or `real`) and `reason`.
+
+**A short walk: `POST /duck/plan` with
+`{"walk": {"distance_m": D, "speed_mps": S}}`.** Straight ahead only, at
+most 0.10 m/s, 3 s and 0.3 m (constants in `duck.py`, under both robot-gate
+envelopes). A plan over any cap is refused (422) before any card. The card
+is `DUCK: walk 0.30m 3.0s` / `PRACTICE  no gate` / `dbl tap=go` /
+`swipe dn=no`. After approval agent-host sends `robot.move` at 4 Hz for the
+planned time, then `robot.stop`, and reads the duck back. While it walks
+the card says `WALKING 1.2s` / `swipe up=STOP`. A walk also ends early, with
+a stop, when the duck reports it fell, was lifted or went limp
+(`WALK ENDED: lifted`). If agent-host dies mid-walk, the moves stop
+arriving and the duck's own 500 ms deadman zeroes the walk.
+
+**Sounds.** A sound event from the glasses (Events kind 1) goes to
+`duck_sound.py` and nowhere else: it never answers or creates a prompt and
+never counts as a gesture. The labels it knows are `doorbell` (alert code
+3), `alarm` and `smoke_alarm` (1), `siren` (2), `knock` (4), `dog` (7) and
+`loud_room` (8); any other label is ignored and logged. During a duck action
+it sends the stop first, then a kind 5 alert, then `STOP SENT: doorbell` in
+slot 6, and the read-back ends at `STOPPED: doorbell` / `resume: new card` /
+`needs dbl tap`. The walk's reply has a `resume` plan for what was left; it
+is a new card and needs a new double tap. With the duck idle, a sound is an
+alert plus `HEARD: doorbell` / `nothing sent to duck` /
+`sound never moves it`. The handler is given the stop path, the HUD and a
+yes/no "is the duck busy" check, and nothing that can move the duck. The
+labels come from the glasses or a test; there is no microphone classifier
+here.
+
+**Glance card.** Slot 6, glance only, 15 s TTL, redrawn every 10 s or on a
+change, and held back while a duck card is up or a result is being read:
+
+```
+DUCK: standing
+PRACTICE  bat 64%
+lane ok  age 0.4s
+stop: reachable
+```
+
+`robot.health` is read at most every 30 s (the lane's budget is small); the
+rest comes from the duck's `robot.state` frames. `DUCK FELL` and
+`DUCK LIFTED` are critical alerts (kind 5, code 0) when that starts. A frame
+older than 3 s shows `DUCK: STALE` / `stop: cannot confirm`. A lost lane or a
+429 shows `LANE LOST: no stop` / `pick the duck up` with every old value
+blanked. The battery shows a percentage only: no low-battery wording until
+there is one agreed floor. `--duck-no-status` turns the card off.
 
 `propose_motion.py --duck --skill nod` sends the same plan from the command
 line; `--duck --cell-status` shows which duck agent-host drives. Its duck
@@ -344,8 +402,21 @@ stop skips the queue), the tier rule, slot 6, and a HOLD that sends exactly
 after approval (also end to end through the fake G2 gateway), nothing sent
 on deny, timeout, a single tap or an approval inside the first second, an
 unknown skill refused before the card, a changed byte failing the hash
-check, and every card line at 21 characters or fewer. Neither needs
-duckbatch or duck-studio.
+check, and every card line at 21 characters or fewer.
+`tests/test_duck_walk.py` covers the walk: ticks at 4 Hz then a stop, a
+swipe up at 1.0 s making `robot.stop` the next call with no move after it,
+`STOPPED` only with a fresh still frame, a 429 showing `LANE BLOCKED`, a
+fall, lift or limp ending the walk, a dropped G2 heartbeat or link sending
+a stop, the deadman zeroing the walk when the host process is killed, and
+plans over the caps refused before the card. `tests/test_duck_sound.py`
+covers sounds: stop, alert, card in that order mid-walk; alert and card
+with no duck call when idle; junk labels ignored; resuming needs a new
+double tap; a seeded property test over 1000 labels (Hypothesis too, if
+installed) that no motion verb ever comes from the handler; and a grep that
+the handler names nothing that moves. `tests/test_duck_status.py` covers
+the glance card text for each scripted event, STALE, the blanking on lane
+loss, the 30 s health poll on a fake clock, 21-character rows, and no
+"safe" anywhere on it. None of them needs duckbatch or duck-studio.
 
 `tests/test_demo_gates.py` runs the demo relay against a stub gate: HOLD and
 admin routes refused and never forwarded without `allow_hold`, plan routes

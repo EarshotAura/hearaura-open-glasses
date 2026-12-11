@@ -34,6 +34,8 @@ import fake_duck  # noqa: E402
 import fake_lane_api  # noqa: E402
 from test_agent_host import KINDS_05, Rig  # noqa: E402
 
+PEER = "peer-made-up-for-tests"
+
 FORBIDDEN_VERBS = ["robot.relax", "robot.shutdown", "robot.rebootMotors", "robot.loadPolicy",
                    "policy.set", "robot.setSkill", "robot.removeSkill", "account.delete",
                    "map.wipe", "os.reboot", "system.update", "pad.pair", "robot.head",
@@ -70,7 +72,8 @@ class DuckRig:
         self.duck = fake_duck.FakeDuck(clock=self.r.clock)
         self.target = target if target is not None else duck.PracticeTarget(self.duck)
         self.plugin = duck.DuckPlugin(self.r.host, self.target, wall_clock=lambda: 1765400000.0,
-                                      max_wait_s=5.0).attach()
+                                      max_wait_s=5.0, clock=self.r.clock,
+                                      sleep=lambda dt: self.r.idle(dt, hz=20)).attach()
 
 
 # ----- allowlist -------------------------------------------------------------------
@@ -223,7 +226,8 @@ class PracticeLoader(unittest.TestCase):
 class FakeRobotd:
     """JSON-RPC lines on a Unix socket, shaped like duck-studio's mock-robotd.py."""
 
-    def __init__(self):
+    def __init__(self, duck=None):
+        self.duck = duck  # a fake_duck.FakeDuck to answer with, or None for fixed answers
         self.dir = tempfile.TemporaryDirectory()
         self.path = os.path.join(self.dir.name, "robotd.sock")
         self.seen = []
@@ -255,7 +259,16 @@ class FakeRobotd:
                     continue
                 msg = json.loads(buf.split(b"\n", 1)[0])
                 self.seen.append(msg)
-                if msg.get("id") is not None:
+                if self.duck is not None:
+                    if msg.get("id") is None:
+                        self.duck.notify(msg["method"], msg.get("params"))
+                        continue
+                    try:
+                        reply = {"result": self.duck.call(msg["method"], msg.get("params"))}
+                    except RuntimeError as exc:
+                        reply = {"error": str(exc)}
+                    conn.sendall(json.dumps(dict(reply, jsonrpc="2.0", id=msg["id"])).encode() + b"\n")
+                elif msg.get("id") is not None:
                     result = fake_duck.SKILLS if msg["method"] == "robot.skills" else {"ok": True}
                     conn.sendall(json.dumps({"jsonrpc": "2.0", "id": msg["id"],
                                              "result": result}).encode() + b"\n")
@@ -335,33 +348,41 @@ class Lane(unittest.TestCase):
         self.lib = os.path.join(HERE, "fake_lane_api.py")
 
     def test_refuses_to_start_without_a_token_file(self):
-        for kw in ({"lane": True, "lane_lib": self.lib},
-                   {"lane": True, "lane_lib": self.lib, "token_file": ""},
-                   {"lane": True, "lane_lib": self.lib,
+        for kw in ({"lane": True, "lane_lib": self.lib, "peer": PEER},
+                   {"lane": True, "lane_lib": self.lib, "token_file": "", "peer": PEER},
+                   {"lane": True, "lane_lib": self.lib, "peer": PEER,
                     "token_file": os.path.join(self.tmp.name, "missing.token")},
-                   {"lane": True, "lane_lib": self.lib, "token_file": self.tmp.name}):
+                   {"lane": True, "lane_lib": self.lib, "token_file": self.tmp.name, "peer": PEER}):
             with self.subTest(kw=kw), self.assertRaises(ValueError):
                 duck.make_target(**kw)
         with self.assertRaises(ValueError):
-            duck.LaneTarget(fake_lane_api, None)
+            duck.LaneTarget(fake_lane_api, None, PEER)
+        with self.assertRaises(ValueError):
+            duck.LaneTarget(fake_lane_api, self.token_file, None)
         self.assertEqual(self.rv.requests, [])
 
     def test_needs_the_lane_flag_and_the_library(self):
         with self.assertRaises(ValueError):
             duck.make_target(token_file=self.token_file)
         with self.assertRaises(ValueError):
-            duck.make_target(lane=True, token_file=self.token_file)
+            duck.make_target(lane=True, token_file=self.token_file, peer=PEER)
         with self.assertRaises(ValueError):
-            duck.make_target(lane=True, mock="/x.sock", lane_lib=self.lib, token_file=self.token_file)
+            duck.make_target(lane=True, lane_lib=self.lib, token_file=self.token_file, peer=PEER)
+        with self.assertRaises(ValueError):
+            duck.make_target(lane=True, mock="/x.sock", lane_lib=self.lib, token_file=self.token_file,
+                             peer=PEER)
+        for kw in ({"peer": PEER}, {"allow_walk": True}):
+            with self.assertRaises(ValueError):
+                duck.make_target(**kw)
 
     def test_real_tier_calls_stop_now_and_sends_a_user_agent(self):
-        t = duck.LaneTarget(fake_lane_api, self.token_file)
+        t = duck.LaneTarget(fake_lane_api, self.token_file, PEER)
         self.assertEqual((t.name, t.tier), ("real", "REAL"))
         self.assertIn("nod", duck.skill_names(t.call("robot.skills")))
         t.stop()
         self.assertEqual([r["path"] for r in self.rv.requests], ["/call", "/stop"])
         for r in self.rv.requests:
-            self.assertEqual(r["headers"]["user-agent"], duck.USER_AGENT)
+            self.assertTrue(r["headers"]["user-agent"].startswith(duck.CLIENT + " "))
 
     def test_loaded_from_an_operator_path(self):
         # The operator names lane_api.py (or its folder); a copy of the fake
@@ -372,33 +393,37 @@ class Lane(unittest.TestCase):
         with open(lib, "w", encoding="utf-8") as f:
             f.write(src)
         for path in (lib, self.tmp.name):
-            t = duck.make_target(lane=True, lane_lib=path, token_file=self.token_file)
+            t = duck.make_target(lane=True, lane_lib=path, token_file=self.token_file, peer=PEER)
             self.assertEqual(t.tier, "REAL")
             t.stop()
         self.assertEqual([r["path"] for r in self.rv.requests], ["/stop", "/stop"])
         with self.assertRaises(ValueError):
-            duck.make_target(lane=True, lane_lib=self.lib, token_file=self.token_file)
+            duck.make_target(lane=True, lane_lib=self.lib, token_file=self.token_file, peer=PEER)
 
     def test_walking_is_refused_without_the_walk_flag(self):
-        t = duck.LaneTarget(fake_lane_api, self.token_file)
+        t = duck.LaneTarget(fake_lane_api, self.token_file, PEER)
         with self.assertRaises(duck.DuckError) as cm:
             t.move(0.05, 0, 0)
         self.assertEqual(cm.exception.code, "walk_not_allowed")
         self.assertEqual(self.rv.requests, [])
 
     def test_429_is_lane_blocked_and_blocks_what_follows(self):
-        t = duck.LaneTarget(fake_lane_api, self.token_file)
+        t = duck.LaneTarget(fake_lane_api, self.token_file, PEER)
         self.rv.reply_429 = True
         with self.assertRaises(duck.DuckError) as cm:
             t.call("robot.health")
         self.assertEqual(cm.exception.code, "lane_blocked")
         self.rv.reply_429 = False
-        with self.assertRaises(duck.DuckError):
-            t.stop()
+        with self.assertRaises(duck.DuckError) as cm:
+            t.call("robot.skills")  # blocked: refused without touching the network
+        self.assertEqual(cm.exception.code, "lane_blocked")
         self.assertEqual(len(self.rv.requests), 1)
+        self.assertEqual(t.lane_state(), "blocked")
+        t.stop()  # stop_now still tries once, as the lane library does
+        self.assertEqual([r["path"] for r in self.rv.requests], ["/call", "/stop"])
 
     def test_off_list_verb_never_reaches_the_lane(self):
-        t = duck.LaneTarget(fake_lane_api, self.token_file)
+        t = duck.LaneTarget(fake_lane_api, self.token_file, PEER)
         for verb in ("robot.relax", "robot.shutdown"):
             with self.assertRaises(duck.VerbRefused):
                 t.call(verb)
@@ -507,9 +532,9 @@ class HoldSink(unittest.TestCase):
         dr = DuckRig(target=Broken())
         dr.r.host.set_robot_state("executing")
         dr.r.event("HOLD 0 9 swipe")
-        self.assertIn("DUCK STOP NOT SENT", dr.r.out.texts(5))
+        self.assertIn("DUCK LANE BLOCKED", dr.r.out.texts(5))
         self.assertEqual(slot_texts(dr.r.out, 6)[-1],
-                         "STOP NOT SENT\nPRACTICE\nlane_blocked\npick the duck up")
+                         "LANE BLOCKED\nPRACTICE\nstop not sent\npick the duck up")
 
 
 class Cli(unittest.TestCase):
