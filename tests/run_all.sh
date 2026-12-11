@@ -43,6 +43,8 @@ fi
 
 if need python3; then
   run "python3 -m unittest" python3 -m unittest discover -s tests -p 'test_*.py'
+  # The duck suites also run above; this line names them so a duck failure is easy to see.
+  run "python3 duck suites" python3 -m unittest tests.test_duck tests.test_duck_skill
 fi
 
 echo "run_all: $failures failures"

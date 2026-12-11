@@ -35,14 +35,14 @@ no browser clients. Errors are `{"error": "...", "code": "..."}`.
 
 - `POST /prompt` queues one approval prompt and holds the request open until
   it is answered, expires or is cancelled. Fields: `source`
-  (`claude-pager` or `robot`), `session_id`, `agent_label` (at most 12
+  (`claude-pager`, `robot`, or `duck` with `--duck`), `session_id`, `agent_label` (at most 12
   characters, and the title must show it), `title`, `lines` (1 to 3 lines of
   at most 21 characters; too long is a 422, never a cut), `answers`
   (`approve_deny` or `deny_only`), `ttl_s` (15, 30, 60 or 120), `robot`, and
-  `plan_hash` for robot prompts. The reply has `decision` (`allow`, `deny`
+  `plan_hash` for robot and duck prompts. The reply has `decision` (`allow`, `deny`
   or `no_decision`), `reason`, `shown`, `prompt_id`, `nonce`, `queued_ms`,
   `shown_ms` and `gesture`.
-- `POST /notify` draws a display-only card (slot 3 by default, 5 for robot;
+- `POST /notify` draws a display-only card (slot 3 by default, 5 for robot, 6 for duck;
   slot 4 is reserved for prompts) or alert. Never blocks, never decides.
 - `GET /state` reports the link, About kinds, prompt mode, sensor freshness
   and rate, queue depth, the visible prompt and the robot session flags.
@@ -158,6 +158,87 @@ The approved-plan map in robot-gate 0.7.3 never expires and is not
 one-shot, so the plugin dry-runs right before the card and executes only
 inside that prompt's TTL.
 
+## Duck (duck.py)
+
+`duck.py` is a second plugin, for a Microduck. It is loaded only with
+`--duck`, never together with `--robot` (there is one hold sink). The duck
+has no gate, so its cards say `no gate`, and this host does the checks a
+gate would: a fixed verb list, a hash of the exact bytes, and the wearer's
+approval.
+
+```bash
+python3 hosts/agent-host/agent_host.py --duck                 # practice duck (the default)
+python3 hosts/agent-host/agent_host.py --duck --duck-practice $DUCKBATCH/wander
+python3 hosts/agent-host/agent_host.py --duck --duck-mock $MOCK_SOCKET
+python3 hosts/agent-host/agent_host.py --duck --duck-lane \
+    --duck-lane-lib $DUCKBATCH/wander --duck-token-file $TOKEN_FILE
+```
+
+**Targets.** Practice is the default. With no path it runs `fake_duck.py`
+from this folder, a small in-process duck with the 500 ms deadman and an
+ordered log of every call. With `--duck-practice PATH` it loads duckbatch's
+wander practice duck (`practice.py`, or its folder) instead. `--duck-mock`
+talks to duck-studio's `bridge/mock-robotd.py` on its Unix socket. Both
+show `PRACTICE` on every card. The lane is a real duck and shows `REAL`. It
+needs `--duck-lane`, duckbatch's `lane_api.py` with `--duck-lane-lib`, and
+the operator's own token file with `--duck-token-file`. agent-host checks
+that the token path is a file and passes the path to the lane library. It
+never reads the token, and nothing in this repo creates one. Without a
+token file the lane refuses to start. Use a token for this host only, never
+the duck's own or the phone app's: a rate limit on a token blocks
+everything that token does, including a stop. Walking on the lane is
+refused in this version.
+
+The lane library is loaded from duckbatch rather than copied here. It owns
+the rendezvous wire, the send queue that lets a stop go first, the 429
+handling and the token. A second copy in this repo would drift from the
+one that is tested against the lane.
+
+**Verbs.** `robot.skills`, `robot.do`, `robot.look`, `robot.move`,
+`robot.stop`, `robot.health`, `robot.subscribe` and `robot.mode`. Any other
+verb is refused before any I/O. A grep test checks that `duck.py` never
+names the verbs that cut power, change the walking model or skills, or
+reach the account, the map or the duck's own system.
+
+**Tier on every card.** Every duck card and prompt has a row that starts
+with `PRACTICE` or `REAL`. agent-host refuses a duck card without one,
+refuses a card whose tier is not the attached duck's, and refuses any
+`duck` card when it runs without `--duck`. Duck cards use slot 6. Bob's
+robot cards keep their SIM rule in slot 5.
+
+**Stop.** During a duck action, a HOLD gesture (swipe up on the G2, double
+shake, long press or triple tap) sends `robot.stop` and nothing else. The
+duck stops walking and stays standing. The card shows `STOP SENT` and `not
+confirmed yet` until a later version reads the duck's state back. If the
+duck still moves, pick the duck up. This stop is a software command with no
+PL or SIL credit. It is not an emergency stop.
+
+**One skill: `POST /duck/plan`** (only with `--duck`; 404 otherwise). The
+body is `{"skill": NAME}` and nothing else. agent-host reads `robot.skills`
+and refuses a name the duck does not list before any card is drawn. It
+freezes the bytes `robot.do` will carry and hashes them (sha256). The card,
+in slot 6:
+
+```
+DUCK: nod
+PRACTICE  no gate
+dbl tap=go
+swipe dn=no
+```
+
+Approval counts only after the card has been up for 1 s (a G2 double tap,
+or a nod plus a tap). Approval sends exactly one `robot.do`, after checking
+the frozen bytes against the hash. The card then shows `SENT`, then `DONE`
+(or `NOT DONE` with the duck's reason). A deny, a timeout, link loss or
+anything else shows `DENIED, nothing sent`. The decision log gets one line
+for the prompt and one for the outcome, each with `target` (`practice`,
+`mock` or `real`) and `reason`.
+
+`propose_motion.py --duck --skill nod` sends the same plan from the command
+line; `--duck --cell-status` shows which duck agent-host drives. Its duck
+tools are `duck.do_skill`, `duck.state` and `status.report`, kept apart from
+the arm's tools.
+
 ## End-to-end demo (W7)
 
 `demo.sh` runs the whole draft 0.6 path on this machine, with no browser and
@@ -252,6 +333,19 @@ token, never names a forbidden route or flag, and never reads the
 environment or a file. Each test also checks that the stub saw only
 allowlisted routes, no auth or token header and no field outside the plan
 schema.
+
+`tests/test_duck.py` covers duck.py's core: the verb list refused before any
+I/O on every target, the grep for dangerous verbs (and a check that it can
+fail), the fake duck's deadman and ordered log, loading a practice duck from
+a path, the mock over a fake Unix socket, the lane over a fake loopback
+rendezvous (no token file means no start, a 429 blocks what follows, the
+stop skips the queue), the tier rule, slot 6, and a HOLD that sends exactly
+`robot.stop`. `tests/test_duck_skill.py` covers one skill: one `robot.do`
+after approval (also end to end through the fake G2 gateway), nothing sent
+on deny, timeout, a single tap or an approval inside the first second, an
+unknown skill refused before the card, a changed byte failing the hash
+check, and every card line at 21 characters or fewer. Neither needs
+duckbatch or duck-studio.
 
 `tests/test_demo_gates.py` runs the demo relay against a stub gate: HOLD and
 admin routes refused and never forwarded without `allow_hold`, plan routes

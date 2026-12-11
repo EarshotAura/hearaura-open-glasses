@@ -12,6 +12,8 @@ SIM flow. Standard library only.
     propose_motion.py --steps plan.json             # IntentPlan JSON (or a list of steps); - for stdin
     propose_motion.py --pose ready --preflight      # pre-flight only: zero actuation, no glasses
     propose_motion.py --cell-status                 # named poses, workspace, trust tier
+    propose_motion.py --duck --skill nod            # one duck skill, approved on the glasses
+    propose_motion.py --duck --cell-status          # which duck agent-host drives, and its tier
 
 The flow, all through robot-gate (127.0.0.1:8785), which owns the arm:
 
@@ -27,6 +29,10 @@ execute_verified_motion in L1+, with the operator's E-stop check.
 Exit codes: 0 ALLOW and executed in SIM (or pre-flight ALLOW), 1 DENY, denied,
 failed or stopped, 2 usage or connection error.
 
+--duck is a separate flow for a Microduck through agent-host's /duck/plan
+(duck.py). It has no gate: the card says `no gate`, and its tools are
+DUCK_TOOLS only. A plan is one skill the duck already lists; no walking.
+
 0 PL/SIL: software checks only. Never a replacement for a hardwired ISO 13850 E-stop.
 """
 import argparse
@@ -39,6 +45,7 @@ from urllib.parse import urlsplit
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import robot  # noqa: E402  (validate_plan, GateClient, check_gate)
+import duck  # noqa: E402  (validate_skill_plan; no duck I/O from here)
 
 DEFAULT_AGENT_HOST = "http://127.0.0.1:8773"
 DEFAULT_GATE = "http://127.0.0.1:8785"
@@ -47,6 +54,18 @@ WAIT_S = 180  # card TTL, dry-run, execute and slack
 # E-stop tools; none of those belong in a plan approved with a tap.
 PLAN_TOOLS = frozenset({"arm.reach", "arm.move_to", "arm.home", "arm.pick", "arm.place",
                         "arm.state", "status.report"})
+# The duck, with --duck: one skill, the duck's state, and the report. No walking.
+DUCK_TOOLS = ("duck.do_skill", "duck.state", "status.report")
+DUCK_RESULT = {
+    "done": "the duck accepted the skill",
+    "not_accepted": "the duck refused the skill",
+    "denied": "DENIED on the glasses, nothing sent",
+    "refused": "refused before the card",
+    "aborted": "stopped before the card",
+    "failed": "nothing sent",
+    "error": "duck error",
+    "busy": "another duck proposal is running",
+}
 
 # robot.py outcome -> how the plugin would say it.
 RESULT = {
@@ -201,10 +220,17 @@ def report(out):
 
 
 def submit(agent_host, plan):
+    return _post_plan(agent_host, "/robot/plan", plan)
+
+
+def _post_plan(agent_host, path, plan):
+    """The one POST here: a plan to agent-host's /robot/plan or /duck/plan."""
+    if path not in ("/robot/plan", "/duck/plan"):
+        raise Usage(f"{path} is not an agent-host plan route")
     host, port = _loopback(agent_host, "--agent-host")
     conn = http.client.HTTPConnection(host, port, timeout=WAIT_S)
     try:
-        conn.request("POST", "/robot/plan", body=json.dumps(plan).encode("utf-8"),
+        conn.request("POST", path, body=json.dumps(plan).encode("utf-8"),
                      headers={"Content-Type": "application/json"})
         resp = conn.getresponse()
         return resp.status, json.loads(resp.read() or b"{}")
@@ -221,6 +247,84 @@ def preflight(gate, plan):
     return client.dry_run(robot.plan_body(plan)), None
 
 
+def duck_report(out):
+    """2-3 lines for a duck.py outcome."""
+    status = out.get("status", "unknown")
+    lines = [f"Duck {out.get('tier', '?')} ({out.get('target', '?')}), no gate: "
+             f"skill {out.get('skill', '?')}"
+             + (f" · planHash {out['plan_hash'][:8]}" if isinstance(out.get("plan_hash"), str) else "")]
+    prompt = out.get("prompt") if isinstance(out.get("prompt"), dict) else None
+    if prompt:
+        if prompt.get("decision") == "allow":
+            lines.append(f"Glasses APPROVED ({prompt.get('gesture') or 'approve'}).")
+        else:
+            r = prompt.get("reason", "")
+            lines.append(f"Glasses DENIED ({DENY_WORDS.get(r, r)}).")
+    lines.append(f"{DUCK_RESULT.get(status, status)}: {out.get('reason', '')}.")
+    return lines
+
+
+def _get_agent_host(agent_host, path):
+    host, port = _loopback(agent_host, "--agent-host")
+    conn = http.client.HTTPConnection(host, port, timeout=5)
+    try:
+        conn.request("GET", path, headers={"Accept": "application/json"})
+        resp = conn.getresponse()
+        return resp.status, json.loads(resp.read() or b"{}")
+    finally:
+        conn.close()
+
+
+def submit_duck(agent_host, skill):
+    return _post_plan(agent_host, "/duck/plan", {"skill": skill})
+
+
+def duck_main(args):
+    """--duck: duck.do_skill (--skill), duck.state (--cell-status), status.report."""
+    if args.pose or args.relative_m or args.target_m or args.steps or args.preflight or args.goal:
+        print("propose_motion: --duck takes --skill or --cell-status only "
+              f"(tools: {', '.join(DUCK_TOOLS)})", file=sys.stderr)
+        return 2
+    if args.skill is not None:
+        try:
+            duck.validate_skill_plan({"skill": args.skill})
+        except duck.PlanError as exc:
+            print(f"propose_motion: plan refused before sending: {exc}", file=sys.stderr)
+            return 2
+    try:
+        if args.cell_status:
+            status, st = _get_agent_host(args.agent_host, "/state")
+            info = st.get("duck") if status == 200 else None
+            if not info:
+                print("propose_motion: agent-host is running without --duck.", file=sys.stderr)
+                return 2
+            print(f"duck {info.get('tier')} · target {info.get('target')} · no gate · "
+                  f"glasses {st.get('link')}")
+            print("tools here: " + ", ".join(DUCK_TOOLS))
+            return 0
+        if args.check:
+            print(json.dumps({"tool": "duck.do_skill", "plan": {"skill": args.skill}}, indent=2))
+            return 0
+        print(f"Duck card for skill '{args.skill}' is going to the glasses: "
+              "double tap to approve, swipe down to deny.", flush=True)
+        status, out = submit_duck(args.agent_host, args.skill)
+    except Usage as exc:
+        print(f"propose_motion: {exc}", file=sys.stderr)
+        return 2
+    except (OSError, ValueError, http.client.HTTPException) as exc:
+        print(f"propose_motion: agent-host not reachable ({exc}). Try: python3 hosts/up.py status",
+              file=sys.stderr)
+        return 2
+    if status == 404:
+        print("propose_motion: agent-host is running without --duck.", file=sys.stderr)
+        return 2
+    if status != 200:
+        print(f"propose_motion: agent-host said {status}: {out.get('error') or out}", file=sys.stderr)
+        return 2
+    print("\n".join(duck_report(out)))
+    return 0 if out.get("status") == "done" else 1
+
+
 def build_parser():
     p = argparse.ArgumentParser(description="propose_motion for the glasses (SIM, Motion Approval card).")
     src = p.add_mutually_exclusive_group(required=True)
@@ -229,6 +333,9 @@ def build_parser():
     src.add_argument("--target-m", help="x,y,z in metres, robot base frame")
     src.add_argument("--steps", help="IntentPlan JSON file or a list of steps; - for stdin")
     src.add_argument("--cell-status", action="store_true", help="named poses, active pose, workspace, trust tier")
+    src.add_argument("--skill", help="with --duck: one skill the duck lists (duck.do_skill)")
+    p.add_argument("--duck", action="store_true",
+                   help="the duck flow through agent-host /duck/plan: DUCK_TOOLS only, no gate")
     p.add_argument("--goal", help="short snake_case goal, shown on the card")
     p.add_argument("--preflight", action="store_true", help="dry-run only: verdict, clearance, planHash; no glasses")
     p.add_argument("--check", action="store_true", help="validate locally and print the plan; send nothing")
@@ -239,6 +346,11 @@ def build_parser():
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
+    if args.duck:
+        return duck_main(args)
+    if args.skill:
+        print("propose_motion: --skill is for the duck; add --duck", file=sys.stderr)
+        return 2
     try:
         if args.cell_status:
             c = cell(args.gate)
