@@ -297,6 +297,90 @@ line; `--duck --cell-status` shows which duck agent-host drives. Its duck
 tools are `duck.do_skill`, `duck.state` and `status.report`, kept apart from
 the arm's tools.
 
+### Practice first, then a real duck
+
+Start with the practice duck. It needs nothing but this repo:
+
+```bash
+python3 hosts/up.py sim --duck          # simulator as the glasses, practice duck
+python3 hosts/agent-host/propose_motion.py --duck --skill nod
+```
+
+`up.py --duck` only ever starts the practice duck. A real duck takes the
+lane flags above, typed by the operator, and the operator's own token file.
+Nothing in this repo reads, creates or copies that token, and no agent
+should either. Run every step below on the practice duck first; a real duck
+comes only when all of them pass there.
+
+The gestures for every input are in [../GESTURES.md](../GESTURES.md).
+
+### Real-duck session (operator only)
+
+Only after the practice run passes, and only with a token for this host
+(never the duck's own or the phone app's). The stop here is a software
+command with no PL or SIL credit. The physical step is to pick the duck up.
+
+Setup
+
+1. A clear 2 m floor area: carpet, no stairs, no table edges. The duck never
+   goes on a table.
+2. Practise picking the duck up once while it is idle. Stay within arm's
+   reach, kneeling, for the whole session.
+3. Keep the phone app open with its Stop visible, but do not drive from it.
+   It uses a different token, and only this host drives the duck.
+4. Glasses on. Start agent-host with `--duck --duck-lane --duck-lane-lib
+   PATH --duck-token-file PATH --duck-peer ID` and without
+   `--duck-allow-walk`. Keep the HUD simulator or `curl /state` on a
+   laptop as a second screen.
+
+A. Read only
+
+5. The glance card shows `DUCK: standing` with `REAL` on row 2. Its battery
+   should roughly match the phone app's.
+6. Lift the duck gently. `DUCK LIFTED` should show within about 2 s. Set it
+   down; the card goes back to `standing`.
+7. Turn this host's network off for 10 s. The card must say
+   `LANE LOST: no stop` with no old values, then recover.
+
+B. One skill
+
+8. Propose `nod`, then swipe down. The card says `DENIED, nothing sent` and
+   the duck does not move.
+9. Propose `nod`, wait at least 1 s, double tap. The duck nods; the card goes
+   `SENT`, then `DONE`.
+10. Propose a skill the duck does not list. It is refused before any card.
+
+C. Sounds
+
+11. With the duck idle, send a `doorbell` label (Events kind 1). The G2 sends
+    no sound events, so do this step with the simulator bridge as the
+    glasses. You see the alert and `HEARD: doorbell`, and the duck does not
+    move for 10 s.
+
+D. Walking
+
+Restart with `--duck-allow-walk`. Use a 0.3 m strip only.
+
+12. Approve a 0.3 m walk at 0.10 m/s and let it finish. The card reads
+    `STOPPED`.
+13. Approve again and swipe up at about 1 s. The duck stops and stays
+    standing; the card reads `STOP SENT`, then `STOPPED`. If it reads
+    `STOP NOT CONFIRMED`, pick the duck up.
+14. Approve again and send `doorbell` mid-walk (simulator bridge). The duck
+    stops and the card reads `STOPPED: doorbell`. Nothing moves until a new
+    card gets a new double tap.
+15. Approve again and turn the glasses off mid-walk. The duck stops within
+    about 0.5 s. If it does not, pick it up.
+
+Finish
+
+16. Stop agent-host. Read the decision log: one line per step, each with
+    the right `target` and `reason`.
+17. Write down every lag and every card with the wrong text.
+
+Abort rule: at any surprise, pick the duck up. Never use `robot.relax` or
+a shutdown: the duck collapses. This host never sends either.
+
 ## End-to-end demo (W7)
 
 `demo.sh` runs the whole draft 0.6 path on this machine, with no browser and

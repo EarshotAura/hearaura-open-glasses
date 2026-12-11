@@ -16,6 +16,9 @@ app, one phone or one kind of intelligence.
 | [`even-g2/g2_bridge.py`](even-g2/README.md) | This machine, with an Even Realities G2 and the community men-g2-ble-gateway | Lets a G2 stand in for the open glasses: agent-host's cards and alerts as text, double tap approves, swipe down denies, swipe up is a software HOLD (not an E-stop). No head motion | Draft 0.6, fake gateway only |
 | [`agent-host/demo.sh`](agent-host/README.md#end-to-end-demo-w7) | This machine, with robot-gate in mode sim on 127.0.0.1:8785 | End-to-end run of the pager hooks, the SIM robot approve flow and the HOLD (stub gate by default), checked with node; no browser | Draft 0.6, simulator only |
 
+Every gesture (approve, deny, stop, HOLD) for every input is in one table:
+[GESTURES.md](GESTURES.md).
+
 ## Zero-install browser simulator
 
 Open [`sim/index.html`](sim/index.html) directly in a web browser (even over

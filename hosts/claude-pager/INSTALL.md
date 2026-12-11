@@ -5,23 +5,30 @@ These steps add the hooks to **one test project only**. Do not put them in
 
 ## 1. Make a test project
 
+Two placeholders are used below. Set them once in your shell:
+
 ```bash
-mkdir -p ~/projects/pager-test/.claude
-cd ~/projects/pager-test
+export OG_ROOT=/path/to/hearaura-open-glasses   # your checkout of this repo
+export PROJECT_DIR=/path/to/pager-test          # a new, empty test project
+```
+
+```bash
+mkdir -p "$PROJECT_DIR/.claude"
+cd "$PROJECT_DIR"
 git init -q
 ```
 
 ## 2. Add the hooks (project scope)
 
 Copy [`settings.example.json`](settings.example.json) to
-`~/projects/pager-test/.claude/settings.json` and replace
+`$PROJECT_DIR/.claude/settings.json` and replace
 `/ABSOLUTE/PATH/TO/hearaura-open-glasses` with the real path of your
 checkout, for example:
 
 ```bash
-sed "s#/ABSOLUTE/PATH/TO/hearaura-open-glasses#$HOME/projects/hearaura-open-glasses#" \
-  ~/projects/hearaura-open-glasses/hosts/claude-pager/settings.example.json \
-  > ~/projects/pager-test/.claude/settings.json
+sed "s#/ABSOLUTE/PATH/TO/hearaura-open-glasses#$OG_ROOT#" \
+  "$OG_ROOT/hosts/claude-pager/settings.example.json" \
+  > "$PROJECT_DIR/.claude/settings.json"
 ```
 
 If the project already has a `.claude/settings.json`, merge the `hooks`
@@ -38,10 +45,10 @@ What the settings do:
 ## 3. Start the simulator and agent-host
 
 ```bash
-python3 ~/projects/hearaura-open-glasses/hosts/sim/bridge.py --sim
+python3 "$OG_ROOT"/hosts/sim/bridge.py --sim
 # open the printed http://127.0.0.1:8765/#t=<token> URL in your desktop browser
-python3 ~/projects/hearaura-open-glasses/hosts/agent-host/agent_host.py \
-  --decision-log ~/projects/pager-test/decisions.jsonl
+python3 "$OG_ROOT"/hosts/agent-host/agent_host.py \
+  --decision-log "$PROJECT_DIR/decisions.jsonl"
 ```
 
 The decision log records who answered each prompt and how, so you can tell
@@ -57,7 +64,7 @@ out (that denies) or answer at the terminal.
 ## 4. Start Claude Code in the test project
 
 ```bash
-cd ~/projects/pager-test
+cd "$PROJECT_DIR"
 claude --setting-sources project --permission-mode manual
 ```
 
@@ -91,7 +98,7 @@ The first interactive start in a new folder asks you to trust it.
 ## Removing it
 
 Delete the `hooks` block (or the whole file) from
-`~/projects/pager-test/.claude/settings.json`.
+`$PROJECT_DIR/.claude/settings.json`.
 
 HOLD and the pager are software with no PL or SIL credit. They are not an
 emergency stop and never replace the hardwired one.

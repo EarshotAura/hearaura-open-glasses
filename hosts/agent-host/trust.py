@@ -126,8 +126,9 @@ def report(health, status, ladder, runs=None, gate=DEFAULT_GATE):
         if not wd.get("reachable"):
             steps.append("Start the graft-watchdog (it is not reachable now). L3 demotes at once without its heartbeat.")
         steps.append("Freeze the skill: L3 needs a skills/*.yaml file and its hash.")
-    steps.append(f"Promote one step in {console} (Promote +1). The gate checks all 6 servos "
-                 "(at least 10.5 V, under 60 C) and refuses if anything is off.")
+    steps.append(f"Promote one step in {console} (Promote +1). The gate checks every servo it reports "
+                 f"for {status.get('embodiment') or 'this robot'} against that robot's own voltage and "
+                 "temperature limits and refuses if anything is off.")
     if mode == "sim":
         steps.append("Promotion does not switch the gate to live. Live hardware is a separate start of "
                      "robot-gate in live mode, also yours.")
