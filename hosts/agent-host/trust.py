@@ -64,8 +64,8 @@ def glasses_runs(path):
                     d = json.loads(line)
                 except ValueError:
                     continue
-                if not d.get("robot"):
-                    continue
+                if not d.get("robot") or d.get("kind"):
+                    continue  # phone outcomes and full-auto changes are not glasses answers
                 if d.get("decision") == "allow":
                     approved += 1
                 else:
@@ -103,7 +103,8 @@ def report(health, status, ladder, runs=None, gate=DEFAULT_GATE):
                 "           release it at commission tier, after checking the cell by hand."]
         return out
     if level >= 3:
-        out += ["Now        Top of the ladder. Keep the watchdog running; a missed heartbeat demotes."]
+        out += ["Now        Top of the ladder. Full auto runs only while the phone's signed heartbeat",
+                "           arrives; a missed heartbeat or any HOLD (glasses, Watch, phone) ends it."]
         return out
 
     name, allows = NEXT[level]
@@ -126,6 +127,9 @@ def report(health, status, ladder, runs=None, gate=DEFAULT_GATE):
         if not wd.get("reachable"):
             steps.append("Start the graft-watchdog (it is not reachable now). L3 demotes at once without its heartbeat.")
         steps.append("Freeze the skill: L3 needs a skills/*.yaml file and its hash.")
+        steps.append("Full auto is unlocked on the phone: a fresh Face ID AUTHORIZE for one lease "
+                     "(at most 240 min). From the glasses, POST /robot/full-auto shows the request card; "
+                     "the phone's heartbeat keeps it on and any HOLD ends it.")
     steps.append(f"Promote one step in {console} (Promote +1). The gate checks all 6 servos "
                  "(at least 10.5 V, under 60 C) and refuses if anything is off.")
     if mode == "sim":
@@ -133,8 +137,8 @@ def report(health, status, ladder, runs=None, gate=DEFAULT_GATE):
                      "robot-gate in live mode, also yours.")
     out += [f"  {i}. {s}" for i, s in enumerate(steps, 1)]
     if level == 0:
-        out += ["", "Glasses    The glasses robot flow is SIM at L0 only. After promotion it stops on purpose",
-                "           ('trust L1') and real moves go through the console or Claude Code."]
+        out += ["", "Glasses    The glasses run SIM moves at L0. After promotion the glasses show the card",
+                "           and pass an approve gesture to the phone, where Face ID signs the AUTHORIZE."]
     out += ["", "0 PL/SIL: software checks only; never a replacement for a hardwired ISO 13850 E-stop."]
     return out
 
