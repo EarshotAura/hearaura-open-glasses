@@ -24,7 +24,7 @@ Rules that hold for every row:
 | Target | Card hints | Stop or HOLD sends | After it |
 |---|---|---|---|
 | Arm through robot-gate (`--robot`, SIM only) | on the G2: `2x tap: approve   swipe down: deny`, `swipe up: HOLD (software, not an E-stop)` | a software HOLD to robot-gate | `HOLD SENT`, then `CONFIRMED BY GATE` once the gate latches it |
-| Duck (`--duck`) | `dbl tap=go`, `swipe dn=no`, `swipe up=STOP` | `robot.stop` and nothing else | `STOP SENT`, then `STOPPED` only if the duck reads back still; otherwise `STOP NOT CONFIRMED` / `pick the duck up` |
+| Duck (`--duck`) | `dbl tap=go`, `swipe dn=no`, `swipe up=STOP` | `robot.stop` and nothing else | `STOP SENT`, then `STOPPED` only if a walking duck reads back still; otherwise `STOP NOT CONFIRMED` / `pick the duck up`. During a skill: `STOP SENT` / `skill may finish` / `pick the duck up` (never `STOPPED`) |
 
 The duck's Stop sends `robot.stop` and the duck stays standing; the arm's
 HOLD is a latch only the operator releases; neither is an E-stop (0 PL/SIL).

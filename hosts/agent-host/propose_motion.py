@@ -57,7 +57,9 @@ PLAN_TOOLS = frozenset({"arm.reach", "arm.move_to", "arm.home", "arm.pick", "arm
 # The duck, with --duck: one skill, the duck's state, and the report. No walking.
 DUCK_TOOLS = ("duck.do_skill", "duck.state", "status.report")
 DUCK_RESULT = {
-    "done": "the duck accepted the skill",
+    "done": "the duck accepted the skill, no stop while it played",
+    "stopped": "stop sent while the skill played (it may finish); pick the duck up",
+    "lane_blocked": "lane blocked, stop not confirmed; pick the duck up",
     "not_accepted": "the duck refused the skill",
     "denied": "DENIED on the glasses, nothing sent",
     "refused": "refused before the card",
@@ -261,6 +263,8 @@ def duck_report(out):
             r = prompt.get("reason", "")
             lines.append(f"Glasses DENIED ({DENY_WORDS.get(r, r)}).")
     lines.append(f"{DUCK_RESULT.get(status, status)}: {out.get('reason', '')}.")
+    if isinstance(out.get("skills"), list):
+        lines.append("This duck's skills: " + (", ".join(str(x) for x in out["skills"]) or "none"))
     return lines
 
 

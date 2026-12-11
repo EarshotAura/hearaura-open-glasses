@@ -284,6 +284,24 @@ class LostGlasses(unittest.TestCase):
         self.assertNotIn("robot.move", [e["method"] for e in w.after_stop()])
         self.assertLess(w.methods().count("robot.move"), 12)
 
+    def test_g2_heartbeat_drop_stops_within_the_documented_bound(self):
+        # At the G2's own heartbeat rate the stale limit is 1.0 s, and the
+        # walk checks every 0.25 s: robot.stop goes out at most 1.25 s after
+        # the glasses go quiet (the README's real-duck step 15 says so).
+        sys.path.insert(0, os.path.join(ROOT, "hosts", "even-g2"))
+        import g2_bridge
+        for off in (0.25, 0.5, 1.0):
+            with self.subTest(off=off):
+                w = WalkRig(heartbeat=True, beat_s=g2_bridge.HEARTBEAT_S)
+                w.at(off, lambda w=w: setattr(w, "live", False))
+                out = w.walk()
+                self.assertEqual(out["ended_by"], "glasses_sensors_stale")
+                stop = next(e for e in w.duck.log if e["method"] == "robot.stop")
+                self.assertLessEqual(stop["t"] - w.walk_t0 - off, 1.25 + 1e-6)
+                moves = w.methods().count("robot.move")
+                self.assertLessEqual(moves, round(off * duck.WALK_HZ) + 5)
+                self.assertNotIn("robot.move", [e["method"] for e in w.after_stop()])
+
     def test_link_lost_sends_a_stop(self):
         w = WalkRig()
         w.at(1.0, lambda: w.host.on_link("down"))

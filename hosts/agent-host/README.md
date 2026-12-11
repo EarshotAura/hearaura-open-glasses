@@ -241,8 +241,17 @@ swipe dn=no
 
 Approval counts only after the card has been up for 1 s (a G2 double tap,
 or a nod plus a tap). Approval sends exactly one `robot.do`, after checking
-the frozen bytes against the hash. The card then shows `SENT`, then `DONE`
-(or `NOT DONE` with the duck's reason). A deny, a timeout, link loss or
+the frozen bytes against the hash. The card then shows `SENT`, then
+`PLAYING` / `swipe up=STOP`, then `DONE` (or `NOT DONE` with the duck's
+reason). robot.do answers as soon as the duck accepts the skill, and the
+skill keeps playing after that. So the action stays in flight for the
+skill's own length (`duration` plus `unwind_s` from `robot.skills`, plus
+0.5 s; 6 s for a built-in such as `ground_pick` or `sit_toggle`). A swipe up
+or a sound in that time sends `robot.stop`, and the card ends at
+`STOP SENT` / `skill may finish` / `pick the duck up`. It never says
+`STOPPED` for a skill: the stop zeroes the walking command, and a skill may
+play to its end. A name the duck does not list is refused before any card,
+and the answer lists the duck's own skills. A deny, a timeout, link loss or
 anything else shows `DENIED, nothing sent`. The decision log gets one line
 for the prompt and one for the outcome, each with `target` (`practice`,
 `mock` or `real`) and `reason`.
@@ -293,7 +302,7 @@ blanked. The battery shows a percentage only: no low-battery wording until
 there is one agreed floor. `--duck-no-status` turns the card off.
 
 `propose_motion.py --duck --skill nod` sends the same plan from the command
-line; `--duck --cell-status` shows which duck agent-host drives. Its duck
+line (`nod` is a practice-duck name; a real duck lists its own); `--duck --cell-status` shows which duck agent-host drives. Its duck
 tools are `duck.do_skill`, `duck.state` and `status.report`, kept apart from
 the arm's tools.
 
@@ -344,11 +353,20 @@ A. Read only
 
 B. One skill
 
-8. Propose `nod`, then swipe down. The card says `DENIED, nothing sent` and
-   the duck does not move.
-9. Propose `nod`, wait at least 1 s, double tap. The duck nods; the card goes
-   `SENT`, then `DONE`.
-10. Propose a skill the duck does not list. It is refused before any card.
+`nod` is a practice-duck name only. A stock duck lists other skills (such
+as `kick_left`, `kick_right`, `ground_pick`, `sit_toggle`), and a name it
+does not list is refused before any card.
+
+8. Propose a name the duck does not list, for example
+   `propose_motion.py --duck --skill moonwalk`. It is refused before any
+   card, and the answer prints `This duck's skills: ...`. Pick one short
+   skill from that list for steps 9 and 10.
+9. Propose that skill, then swipe down. The card says `DENIED, nothing sent`
+   and the duck does not move.
+10. Propose it again, wait at least 1 s, double tap. The duck plays the
+    skill; the card goes `SENT`, then `PLAYING`, then `DONE`. If you swipe
+    up while it plays, the card reads `STOP SENT` / `skill may finish`:
+    the skill may play to its end, so pick the duck up if it should not.
 
 C. Sounds
 
@@ -369,8 +387,10 @@ Restart with `--duck-allow-walk`. Use a 0.3 m strip only.
 14. Approve again and send `doorbell` mid-walk (simulator bridge). The duck
     stops and the card reads `STOPPED: doorbell`. Nothing moves until a new
     card gets a new double tap.
-15. Approve again and turn the glasses off mid-walk. The duck stops within
-    about 0.5 s. If it does not, pick it up.
+15. Approve again and turn the glasses off mid-walk. agent-host sends the
+    stop about 1 to 1.25 s after the glasses go quiet (the 1 s stale limit
+    plus one walk tick). Expect the duck to stand still within about 1.5 s.
+    If it does not, pick it up.
 
 Finish
 

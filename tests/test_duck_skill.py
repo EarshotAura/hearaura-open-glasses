@@ -151,6 +151,78 @@ class Approve(Base):
         self.assertEqual(slot_texts(self.r.out, 6)[-1], "DUCK: nod\nPRACTICE\nNOT DONE\npolicy not driving")
 
 
+class SkillStillPlaying(Base):
+    """robot.do answers when the duck accepts; the skill plays on after that."""
+
+    def at_play(self, after_s, fn):
+        """Runs fn once, `after_s` (fake time) after robot.do went out."""
+        orig = self.plugin.sleep
+        fired = []
+
+        def sleep(dt):
+            orig(dt)
+            dos = self.dos()
+            if dos and not fired and self.r.clock() - dos[0]["t"] >= after_s - 1e-9:
+                fired.append(True)
+                fn()
+        self.plugin.sleep = sleep
+
+    def test_done_only_after_the_skill_length(self):
+        self.start()
+        self.approve(self.card())
+        out = self.finish()
+        self.assertEqual(out["status"], "done")
+        cards = slot_texts(self.r.out, 6)
+        playing = cards.index("DUCK: nod\nPRACTICE\nPLAYING\nswipe up=STOP")
+        self.assertLess(cards.index("DUCK: nod\nPRACTICE\nSENT"), playing)
+        self.assertLess(playing, cards.index("DUCK: nod\nPRACTICE\nDONE"))
+        # nod: duration 1 s + unwind 0 + margin, all of it in flight.
+        self.assertGreaterEqual(self.r.clock() - self.dos()[0]["t"], 1.0 + duck.SKILL_MARGIN_S - 1e-6)
+
+    def test_hold_while_the_skill_plays_sends_robot_stop_and_draws_a_card(self):
+        self.at_play(0.2, lambda: self.ev("HOLD 0 {seq} swipe"))
+        self.start()
+        self.approve(self.card())
+        out = self.finish()
+        self.assertEqual(self.duck.methods(), ["robot.skills", "robot.do", "robot.stop"])
+        self.assertEqual((out["status"], out["stop_confirmed"]), ("stopped", False))
+        self.assertIn("DUCK STOP SENT", self.r.out.texts(5))
+        cards = slot_texts(self.r.out, 6)
+        self.assertIn("STOP SENT\nPRACTICE\nnot confirmed yet\npick the duck up", cards)
+        self.assertEqual(cards[-1], "STOP SENT\nPRACTICE\nskill may finish\npick the duck up")
+        self.assertNotIn("DUCK: nod\nPRACTICE\nDONE", cards)
+        self.assertFalse(any(c.startswith("STOPPED") for c in cards))
+        self.assertNotIn("relax", json.dumps(self.duck.log))
+
+    def test_sound_while_the_skill_plays_sends_robot_stop(self):
+        self.at_play(0.3, lambda: self.r.event("doorbell", kind=1))
+        self.start()
+        self.approve(self.card())
+        out = self.finish()
+        self.assertEqual(self.duck.methods(), ["robot.skills", "robot.do", "robot.stop"])
+        self.assertEqual((out["status"], out["ended_by"]), ("stopped", "sound:doorbell"))
+        cards = slot_texts(self.r.out, 6)
+        self.assertFalse(any(c.startswith("HEARD:") for c in cards))
+        self.assertEqual(cards[-1], "STOP SENT\nPRACTICE\nskill may finish\npick the duck up")
+
+    def test_play_length_comes_from_the_duck(self):
+        self.assertEqual(duck.skill_play_s(fake_duck.SKILLS, "kick_left"), 0.5 + duck.SKILL_MARGIN_S)
+        with_unwind = {"skills": [{"name": "roll", "duration": 1, "unwind_s": 0.5}]}
+        self.assertEqual(duck.skill_play_s(with_unwind, "roll"), 1.5 + duck.SKILL_MARGIN_S)
+        for answer, name in ((fake_duck.SKILLS, "ground_pick"), (fake_duck.SKILLS, "sit_toggle"),
+                             ({"skills": [{"name": "x", "duration": "?"}]}, "x"),
+                             ({"skills": [{"name": "x", "duration": -1}]}, "x"), (None, "x")):
+            self.assertEqual(duck.skill_play_s(answer, name), duck.SKILL_DEFAULT_S)
+        huge = {"skills": [{"name": "x", "duration": 1e9}]}
+        self.assertEqual(duck.skill_play_s(huge, "x"), duck.SKILL_MAX_S)
+
+    def test_unknown_skill_answer_lists_the_ducks_own_skills(self):
+        out = self.plugin.propose({"skill": "moonwalk"})
+        self.assertEqual(out["status"], "refused")
+        self.assertEqual(out["skills"], ["nod", "kick_left", "kick_right", "ground_pick", "sit_toggle"])
+        self.assertIn("This duck's skills: nod, kick_left", "\n".join(propose_motion.duck_report(out)))
+
+
 class NothingSent(Base):
     def test_deny_sends_nothing(self):
         self.start()
@@ -246,7 +318,8 @@ class CardLines(Base):
                 "plan_hash": duck.plan_hash(frozen)})
             rows += [req["title"]] + req["lines"] + [agent_host.footer("duck", 0),
                                                      agent_host.footer("duck", 15)]
-        rows += ["REAL  no gate", duck.DENIED_LINE, *duck.NOT_A_SKILL, *duck.STOP_SENT_ROWS]
+        rows += ["REAL  no gate", duck.DENIED_LINE, *duck.NOT_A_SKILL, *duck.STOP_SENT_ROWS,
+                 *duck.SKILL_STOP_ROWS, "PLAYING", "swipe up=STOP"]
         for row in rows:
             self.assertLessEqual(len(row), 21, row)
 

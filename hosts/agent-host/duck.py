@@ -55,8 +55,16 @@ will carry, hashes them here (sha256, there is no gate to do it), and shows
 `DUCK: NAME` / `PRACTICE  no gate` / `dbl tap=go` / `swipe dn=no` in card
 slot 6. An approval counts only after the card has been up for 1 s. Approve
 sends exactly one `robot.do` with the frozen bytes, after checking them
-against the hash on the card, and the card goes SENT, then DONE. A deny, a
-timeout or anything else shows `DENIED, nothing sent`.
+against the hash on the card, and the card goes SENT, then PLAYING. robot.do
+answers as soon as the duck accepts the skill, and the skill keeps playing
+after that, so the flow stays in flight for the skill's own length
+(`duration` plus `unwind_s` from robot.skills, SKILL_DEFAULT_S for a
+built-in or a skill with no length). A HOLD or a sound in that time sends
+robot.stop. The card then says `STOP SENT` / `skill may finish` /
+`pick the duck up`: a stop zeroes the walking twist, and a skill animation
+may play to its end, so a skill is never shown as STOPPED. With no stop the
+card ends at DONE. A deny, a timeout or anything else shows
+`DENIED, nothing sent`.
 """
 import hashlib
 import importlib.util
@@ -117,6 +125,15 @@ STALE_S = 3.0
 SUBSCRIBE_HZ = 2
 
 NOT_A_SKILL = ("not a skill this", "duck knows")
+# A skill keeps playing after robot.do answers. The flow stays in flight
+# (HOLD and sounds send robot.stop) for its duration + unwind_s, plus a
+# margin, or SKILL_DEFAULT_S when the duck gives no length (built-ins such as
+# ground_pick and sit_toggle). Capped so a bad number cannot hold the flow.
+SKILL_DEFAULT_S = 6.0
+SKILL_MARGIN_S = 0.5
+SKILL_MAX_S = 15.0
+SKILL_POLL_S = 0.1
+SKILL_STOP_ROWS = ("STOP SENT", "skill may finish", "pick the duck up")
 DENIED_LINE = "DENIED, nothing sent"
 STOP_SENT_ROWS = ("STOP SENT", "not confirmed yet", "pick the duck up")
 PICK_UP = "pick the duck up"
@@ -315,7 +332,9 @@ class MockTarget(DuckTarget):
     """mock-robotd.py on a Unix socket: one JSON-RPC line out, one line back.
 
     One connection per message, so no robot.state frame comes back here:
-    on the mock a stop is never shown as confirmed.
+    on the mock a stop is never shown as confirmed. The lock covers only the
+    request id: a robot.stop opens its own connection and never waits behind
+    a robot.do that is still waiting for its answer.
     """
 
     name = "mock"
@@ -330,29 +349,28 @@ class MockTarget(DuckTarget):
         self._last_ok = None
 
     def _send(self, message, want_reply):
-        with self._lock:
-            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-            s.settimeout(self.timeout)
-            try:
-                s.connect(self.path)
-                s.sendall(json.dumps(message, separators=(",", ":")).encode("utf-8") + b"\n")
-                if not want_reply:
-                    self._last_ok = True
-                    return None
-                buf = b""
-                while b"\n" not in buf:
-                    chunk = s.recv(65536)
-                    if not chunk:
-                        raise DuckError("closed", "the mock closed the socket")
-                    buf += chunk
-            except OSError as exc:
-                self._last_ok = False
-                raise DuckError("unreachable", str(exc) or exc.__class__.__name__) from exc
-            except DuckError:
-                self._last_ok = False
-                raise
-            finally:
-                s.close()
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(self.timeout)
+        try:
+            s.connect(self.path)
+            s.sendall(json.dumps(message, separators=(",", ":")).encode("utf-8") + b"\n")
+            if not want_reply:
+                self._last_ok = True
+                return None
+            buf = b""
+            while b"\n" not in buf:
+                chunk = s.recv(65536)
+                if not chunk:
+                    raise DuckError("closed", "the mock closed the socket")
+                buf += chunk
+        except OSError as exc:
+            self._last_ok = False
+            raise DuckError("unreachable", str(exc) or exc.__class__.__name__) from exc
+        except DuckError:
+            self._last_ok = False
+            raise
+        finally:
+            s.close()
         self._last_ok = True
         try:
             reply = json.loads(buf.split(b"\n", 1)[0].decode("utf-8"))
@@ -365,8 +383,10 @@ class MockTarget(DuckTarget):
         return reply.get("result")
 
     def _call(self, verb, params):
-        self._id += 1
-        return self._send({"jsonrpc": "2.0", "id": self._id, "method": verb, "params": params}, True)
+        with self._lock:
+            self._id += 1
+            rid = self._id
+        return self._send({"jsonrpc": "2.0", "id": rid, "method": verb, "params": params}, True)
 
     def _notify(self, verb, params):
         self._send({"jsonrpc": "2.0", "method": verb, "params": params}, False)
@@ -583,6 +603,28 @@ def plan_hash(frozen):
     return hashlib.sha256(frozen).hexdigest()
 
 
+def skill_play_s(answer, name):
+    """How long `name` plays after robot.do answers, from a robot.skills answer.
+
+    duration + unwind_s from the skill's own entry, plus SKILL_MARGIN_S. A
+    built-in, or an entry with no usable length, gets SKILL_DEFAULT_S. Never
+    more than SKILL_MAX_S.
+    """
+    if isinstance(answer, dict):
+        for s in answer.get("skills") or []:
+            if not (isinstance(s, dict) and s.get("name") == name):
+                continue
+            try:
+                dur = float(s.get("duration"))
+                unwind = float(s.get("unwind_s") or 0.0)
+            except (TypeError, ValueError):
+                break
+            if not (math.isfinite(dur) and math.isfinite(unwind)) or dur <= 0 or unwind < 0:
+                break
+            return min(SKILL_MAX_S, dur + unwind + SKILL_MARGIN_S)
+    return SKILL_DEFAULT_S
+
+
 def skill_names(answer):
     """Every name robot.do answers to, from a robot.skills answer."""
     names = []
@@ -787,15 +829,20 @@ class DuckPlugin:
         if not core.state()["sensors_fresh"]:
             self._alert("DUCK", "glasses not live")
             return {"status": "aborted", "reason": "not_live"}
+        play_s = None
         if plan.kind == "skill":
             try:
-                names = skill_names(self.target.call("robot.skills"))
+                answer = self.target.call("robot.skills")
             except DuckError as exc:
                 self._card(title, [self.tier, "no skill list", exc.code])
                 return {"status": "error", "reason": exc.code}
+            names = skill_names(answer)
             if plan.skill not in names:
                 self._card(title, [self.tier, NOT_A_SKILL[0], NOT_A_SKILL[1]])
-                return {"status": "refused", "reason": "not a skill this duck knows"}
+                # The duck's own list, so the operator can pick a name it knows.
+                return {"status": "refused", "reason": "not a skill this duck knows",
+                        "skills": names[:32]}
+            play_s = skill_play_s(answer, plan.skill)
         else:
             # The read-back a walk's stop needs, before any card: no frames, no walk.
             try:
@@ -845,9 +892,11 @@ class DuckPlugin:
         self._acting = True
         if frozen_plan.kind == "walk":
             return self._walk(title, frozen_plan, outcome)
-        return self._do(title, json.loads(sent.decode("utf-8")), outcome)
+        return self._do(title, json.loads(sent.decode("utf-8")), outcome,
+                        play_s if play_s is not None else SKILL_DEFAULT_S)
 
-    def _do(self, title, params, outcome):
+    def _do(self, title, params, outcome, play_s=SKILL_DEFAULT_S):
+        """One robot.do, then in flight for the skill's length so a HOLD or a sound still stops it."""
         core = self.core
         core.set_robot_state("executing")
         self._card(title, [self.tier, "SENT"])
@@ -857,17 +906,42 @@ class DuckPlugin:
             core.set_robot_state("result")
             self._card(title, [self.tier, "RESULT UNKNOWN", PICK_UP])
             return dict(outcome, status="error", reason=exc.code)
-        core.set_robot_state("result")
         outcome["result"] = res
-        if self._stop_evt.is_set():
-            # A HOLD or a sound stopped it while it ran: read the duck back.
-            return dict(outcome, **self._finish_stop(title, "stop"))
-        if isinstance(res, dict) and res.get("accepted") is False:
+        if isinstance(res, dict) and res.get("accepted") is False and not self._stop_evt.is_set():
+            core.set_robot_state("result")
             why = res.get("reason") or "not accepted"
             self._card(title, [self.tier, "NOT DONE", _fit(why)])
             return dict(outcome, status="not_accepted", reason=str(why)[:200])
+        if not self._stop_evt.is_set():
+            # Accepted: the skill is playing now. Stay in flight until it ends.
+            self._card(title, [self.tier, "PLAYING", "swipe up=STOP"])
+            end = self.clock() + play_s
+            while self.clock() < end:
+                core.tick()  # stale glasses or a lost link send the stop from inside this call
+                if self._stop_evt.is_set():
+                    break
+                self.sleep(min(SKILL_POLL_S, max(0.0, end - self.clock())))
+        core.set_robot_state("result")
+        if self._stop_evt.is_set():
+            return dict(outcome, **self._skill_stopped(title))
         self._card(title, [self.tier, "DONE"])
         return dict(outcome, status="done", reason="sent")
+
+    def _skill_stopped(self, title):
+        """The last card after a stop during a skill. Never STOPPED: the skill may play out."""
+        with self._motion:  # a stop in progress on another thread finishes first
+            pass
+        info = self._stop_info or self._send_stop("hold")
+        base = {"ended_by": info["reason"], "stop_confirmed": False}
+        blocked = any(s["error"] == "lane_blocked" for s in self.stops if s["at"] >= info["at"] - 1e-6)
+        if blocked:
+            self._card("LANE BLOCKED", [self.tier, "stop not confirmed", PICK_UP])
+            return dict(base, status="lane_blocked", reason="lane_blocked")
+        if not info["sent"]:
+            self._card("STOP NOT SENT", [self.tier, _fit(info["error"]), PICK_UP])
+            return dict(base, status="error", reason=info["error"])
+        self._card(SKILL_STOP_ROWS[0], [self.tier, SKILL_STOP_ROWS[1], SKILL_STOP_ROWS[2]])
+        return dict(base, status="stopped", reason=info["reason"])
 
     def _safety_flag(self):
         state, age = self.target.state_frame()

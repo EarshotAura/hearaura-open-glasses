@@ -537,6 +537,52 @@ class HoldSink(unittest.TestCase):
                          "LANE BLOCKED\nPRACTICE\nstop not sent\npick the duck up")
 
 
+class MockStopNotQueued(unittest.TestCase):
+    def test_mock_stop_does_not_wait_behind_a_pending_robot_do(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        path = os.path.join(d.name, "robotd.sock")
+        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        srv.bind(path)
+        srv.listen(4)
+        self.addCleanup(srv.close)
+        release = threading.Event()
+        self.addCleanup(release.set)
+
+        def talk(conn):
+            with conn:
+                buf = b""
+                while b"\n" not in buf:
+                    chunk = conn.recv(4096)
+                    if not chunk:
+                        return
+                    buf += chunk
+                msg = json.loads(buf.split(b"\n", 1)[0])
+                if msg["method"] == "robot.do":
+                    release.wait(5)  # an answer that is slow to come back
+                conn.sendall(json.dumps({"jsonrpc": "2.0", "id": msg["id"],
+                                         "result": {"accepted": True}}).encode() + b"\n")
+
+        def serve():
+            while True:
+                try:
+                    conn, _ = srv.accept()
+                except OSError:
+                    return
+                threading.Thread(target=talk, args=(conn,), daemon=True).start()
+        threading.Thread(target=serve, daemon=True).start()
+        t = duck.MockTarget(path)
+        pending = threading.Thread(target=lambda: t.call("robot.do", {"skill": "nod"}), daemon=True)
+        pending.start()
+        time.sleep(0.2)
+        start = time.monotonic()
+        self.assertEqual(t.stop(), {"accepted": True})
+        self.assertLess(time.monotonic() - start, 1.0)
+        self.assertTrue(pending.is_alive())
+        release.set()
+        pending.join(5)
+
+
 class Cli(unittest.TestCase):
     def run_main(self, args):
         return subprocess.run([sys.executable, os.path.join(AGENT_HOST_DIR, "agent_host.py")] + args,
